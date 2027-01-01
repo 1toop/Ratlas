@@ -358,7 +358,7 @@ return function(context)
 									or "Auto Quest: Collecting rage tokens from Werewolf",
 								"(" .. v134.Title .. ")"
 							)
-							if context.v131("WerewolfCave") then
+							if context.fightFieldMobs("WerewolfCave") then
 								return
 							end
 						end
@@ -373,7 +373,7 @@ return function(context)
 									or "Auto Quest: Collecting rage tokens from Mantis",
 								"(" .. v134.Title .. ")"
 							)
-							if context.v131("ForestMantis1", "ForestMantis2") then
+							if context.fightFieldMobs("ForestMantis1", "ForestMantis2") then
 								return
 							end
 						end
@@ -388,7 +388,7 @@ return function(context)
 									or "Auto Quest: Collecting rage tokens from Scorpion",
 								"(" .. v134.Title .. ")"
 							)
-							if context.v131("RoseBush", "RoseBush2") then
+							if context.fightFieldMobs("RoseBush", "RoseBush2") then
 								return
 							end
 						end
@@ -405,8 +405,8 @@ return function(context)
 									or "Auto Quest: Collecting rage tokens from Ladybug",
 								"(" .. v134.Title .. ")"
 							)
-							local MushroomBush = context.v131("MushroomBush")
-							local ladybugBush = context.v131("Ladybug Bush", "Rhino Bush")
+							local MushroomBush = context.fightFieldMobs("MushroomBush")
+							local ladybugBush = context.fightFieldMobs("Ladybug Bush", "Rhino Bush")
 							if not (not MushroomBush and not ladybugBush) then
 								return
 							end
@@ -429,12 +429,12 @@ return function(context)
 									or "Auto Quest: Collecting rage tokens from Rhino Beetle",
 								"(" .. v134.Title .. ")"
 							)
-							local rhinoBush = context.v131("Rhino Bush", "Ladybug Bush")
-							local rhinoCave1 = context.v131("Rhino Cave 1")
+							local rhinoBush = context.fightFieldMobs("Rhino Bush", "Ladybug Bush")
+							local rhinoCave1 = context.fightFieldMobs("Rhino Cave 1")
 							local rhinoCave2 = context.state().bees >= 5
-								and context.v131("Rhino Cave 2", "Rhino Cave 3")
+								and context.fightFieldMobs("Rhino Cave 2", "Rhino Cave 3")
 							local PineappleBeetle = context.state().bees >= 10
-								and context.v131("PineappleBeetle", "PineappleMantis1")
+								and context.fightFieldMobs("PineappleBeetle", "PineappleMantis1")
 							if not (not rhinoBush and not rhinoCave1 and not rhinoCave2 and not PineappleBeetle) then
 								return
 							end
@@ -450,7 +450,7 @@ return function(context)
 									or "Auto Quest: Collecting rage tokens from Mantis",
 								"(" .. v134.Title .. ")"
 							)
-							if context.v131("PineappleMantis1", "PineappleBeetle") then
+							if context.fightFieldMobs("PineappleMantis1", "PineappleBeetle") then
 								return
 							end
 						end
@@ -465,7 +465,7 @@ return function(context)
 									or "Auto Quest: Collecting rage tokens from Spider",
 								"(" .. v134.Title .. ")"
 							)
-							if context.v131("Spider Cave") then
+							if context.fightFieldMobs("Spider Cave") then
 								return
 							end
 						end
@@ -484,7 +484,7 @@ return function(context)
 								or "Auto Quest: Collecting rage tokens from Ladybug",
 							"(" .. v134.Title .. ")"
 						)
-						if not context.v131("Ladybug Bush 2", "Ladybug Bush 3") then
+						if not context.fightFieldMobs("Ladybug Bush 2", "Ladybug Bush 3") then
 							continue
 						end
 						return

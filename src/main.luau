@@ -2184,7 +2184,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 					localPlayer = localPlayer,
 					mobCooldown = mobCooldown,
 					input = input,
-					v131 = v131,
+					fightFieldMobs = fightFieldMobs,
 					setField = setField,
 					availableFields = availableFields,
 					goTo = goTo,
