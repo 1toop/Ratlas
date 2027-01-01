@@ -47374,44 +47374,18 @@ return function(context)
 													local nearestOverlap = nil
 
 													for _, candidate in ipairs(group) do
-														local BalloonBody2 = candidate:FindFirstChild("BalloonBody")
-														local PlayerName2 = candidate:FindFirstChild("PlayerName")
+														local distance = distanceTo(candidate.Position, true)
 
-														if
-															not (
-																not BalloonBody2
-																or not PlayerName2
-																or PlayerName2.Value ~= localPlayer.Name
-															)
-														then
-															local distance = distanceTo(BalloonBody2.Position, true)
-
-															if not nearestNew or distance < nearestNew.d then
-																nearestNew = { d = distance, v = BalloonBody2 }
-															end
+														if not nearestNew or distance < nearestNew.d then
+															nearestNew = { d = distance, v = candidate }
 														end
 													end
 
 													for _, item in ipairs(items) do
-														local BalloonBody2 = item:FindFirstChild("BalloonBody")
-														local PlayerName2 = item:FindFirstChild("PlayerName")
+														local distance = distanceTo(item.Position, true)
 
-														if
-															not (
-																not BalloonBody2
-																or not PlayerName2
-																or PlayerName2.Value ~= localPlayer.Name
-															)
-														then
-															local distance = distanceTo(BalloonBody2.Position, true)
-
-															if nearestOverlap then
-																if not (distance < nearestOverlap.d) then
-																	continue
-																end
-															end
-
-															nearestOverlap = { d = distance, v = BalloonBody2 }
+														if not nearestOverlap or distance < nearestOverlap.d then
+															nearestOverlap = { d = distance, v = item }
 														end
 													end
 
@@ -47479,14 +47453,12 @@ return function(context)
 												nearestOverlap = { d = distance, v = item }
 											end
 										end
+
+										if nearestNew and nearestOverlap and nearestNew.d < nearestOverlap.d then
+											items = group
+										end
 									end
 								else
-									items = group
-								end
-
-								if
-									not (not nearestnew or not nearestoverlap or not (nearestnew.d < nearestoverlap.d))
-								then
 									items = group
 								end
 							end
@@ -63545,8 +63517,9 @@ return function(context)
 					if not context.localPlayer.Character:FindFirstChild(autoquest.oldtool) then
 						local name = nil
 						local oldtool = autoquest.oldtool
+						local playerData = context.gameApi():Cache()
 
-						if table.find(context.gameApi():Cache().Collectors, oldtool) then
+						if table.find(playerData.Collectors, oldtool) then
 							for _, child in ipairs(workspace.Shops:GetChildren()) do
 								for _, child2 in ipairs(child.Items:GetChildren()) do
 									if child2.Name == autoquest.oldtool then
@@ -63555,6 +63528,12 @@ return function(context)
 									end
 								end
 							end
+
+							local gummyLair = name == "GummyBearShop"
+								and context.state().bees >= 15
+								and playerData.Badges
+								and playerData.Badges.Goo
+								and playerData.Badges.Goo >= 2
 
 							if
 								not (
@@ -63567,7 +63546,7 @@ return function(context)
 											and (name ~= "Petal Shop" or not (context.state().bees >= 35))
 											and (name ~= "BlueHQ" or not context.state().bluehq)
 											and (name ~= "RedHQ" or not context.state().redhq)
-											and (name ~= "GummyBearShop" or not gummylair)
+											and (name ~= "GummyBearShop" or not gummyLair)
 										)
 									)
 								)
@@ -63595,7 +63574,7 @@ return function(context)
 								context.gameApi():Event(
 									"ItemPackageEvent",
 									"Equip",
-									{ Type = autoquest.oldtool, Category = "Collectors" }
+									{ Type = autoquest.oldtool, Category = "Collector" }
 								)
 								context.gameApi():CacheUpdate()
 								autoquest.oldtool = false

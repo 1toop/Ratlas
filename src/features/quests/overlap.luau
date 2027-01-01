@@ -71,44 +71,18 @@ return function(context)
 													local nearestOverlap = nil
 
 													for _, candidate in ipairs(group) do
-														local BalloonBody2 = candidate:FindFirstChild("BalloonBody")
-														local PlayerName2 = candidate:FindFirstChild("PlayerName")
+														local distance = distanceTo(candidate.Position, true)
 
-														if
-															not (
-																not BalloonBody2
-																or not PlayerName2
-																or PlayerName2.Value ~= localPlayer.Name
-															)
-														then
-															local distance = distanceTo(BalloonBody2.Position, true)
-
-															if not nearestNew or distance < nearestNew.d then
-																nearestNew = { d = distance, v = BalloonBody2 }
-															end
+														if not nearestNew or distance < nearestNew.d then
+															nearestNew = { d = distance, v = candidate }
 														end
 													end
 
 													for _, item in ipairs(items) do
-														local BalloonBody2 = item:FindFirstChild("BalloonBody")
-														local PlayerName2 = item:FindFirstChild("PlayerName")
+														local distance = distanceTo(item.Position, true)
 
-														if
-															not (
-																not BalloonBody2
-																or not PlayerName2
-																or PlayerName2.Value ~= localPlayer.Name
-															)
-														then
-															local distance = distanceTo(BalloonBody2.Position, true)
-
-															if nearestOverlap then
-																if not (distance < nearestOverlap.d) then
-																	continue
-																end
-															end
-
-															nearestOverlap = { d = distance, v = BalloonBody2 }
+														if not nearestOverlap or distance < nearestOverlap.d then
+															nearestOverlap = { d = distance, v = item }
 														end
 													end
 
@@ -176,14 +150,12 @@ return function(context)
 												nearestOverlap = { d = distance, v = item }
 											end
 										end
+
+										if nearestNew and nearestOverlap and nearestNew.d < nearestOverlap.d then
+											items = group
+										end
 									end
 								else
-									items = group
-								end
-
-								if
-									not (not nearestnew or not nearestoverlap or not (nearestnew.d < nearestoverlap.d))
-								then
 									items = group
 								end
 							end

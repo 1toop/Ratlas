@@ -1986,8 +1986,9 @@ return function(context)
 					if not context.localPlayer.Character:FindFirstChild(autoquest.oldtool) then
 						local name = nil
 						local oldtool = autoquest.oldtool
+						local playerData = context.gameApi():Cache()
 
-						if table.find(context.gameApi():Cache().Collectors, oldtool) then
+						if table.find(playerData.Collectors, oldtool) then
 							for _, child in ipairs(workspace.Shops:GetChildren()) do
 								for _, child2 in ipairs(child.Items:GetChildren()) do
 									if child2.Name == autoquest.oldtool then
@@ -1996,6 +1997,12 @@ return function(context)
 									end
 								end
 							end
+
+							local gummyLair = name == "GummyBearShop"
+								and context.state().bees >= 15
+								and playerData.Badges
+								and playerData.Badges.Goo
+								and playerData.Badges.Goo >= 2
 
 							if
 								not (
@@ -2008,7 +2015,7 @@ return function(context)
 											and (name ~= "Petal Shop" or not (context.state().bees >= 35))
 											and (name ~= "BlueHQ" or not context.state().bluehq)
 											and (name ~= "RedHQ" or not context.state().redhq)
-											and (name ~= "GummyBearShop" or not gummylair)
+											and (name ~= "GummyBearShop" or not gummyLair)
 										)
 									)
 								)
@@ -2036,7 +2043,7 @@ return function(context)
 								context.gameApi():Event(
 									"ItemPackageEvent",
 									"Equip",
-									{ Type = autoquest.oldtool, Category = "Collectors" }
+									{ Type = autoquest.oldtool, Category = "Collector" }
 								)
 								context.gameApi():CacheUpdate()
 								autoquest.oldtool = false
