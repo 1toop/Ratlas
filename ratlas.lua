@@ -44456,7 +44456,7 @@ return function(context)
 				local cell = context.state().hive.Cells:FindFirstChild("C" .. context.cfg().hive.bee)
 
 				if not cell or not cellX or not cellY then
-					context.controls["Auto Gifted Basic Bee"].Set(false)
+					context.controls["Auto Gifted Basic"].Set(false)
 					context.ui().Notify("Auto Gifted Basic Bee", "No bee selected")
 					context.cfg().hive.bee = false
 					finished = true
@@ -60926,7 +60926,9 @@ return function(context)
 			or context.getFieldAt(spawner.Position)
 
 		if not cactusField or not context.availableFields()[cactusField.Name] then
-			context.logger().log("No field found for", cactusField.Name, "or field not unlocked")
+			context
+				.logger()
+				.log("No field found for", cactusField and cactusField.Name or spawner.Name, "or field not unlocked")
 			context.monsterSpawners()[spawner.Name] = nil
 
 			if v135 then

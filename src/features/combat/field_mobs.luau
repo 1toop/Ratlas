@@ -9,7 +9,9 @@ return function(context)
 			or context.getFieldAt(spawner.Position)
 
 		if not cactusField or not context.availableFields()[cactusField.Name] then
-			context.logger().log("No field found for", cactusField.Name, "or field not unlocked")
+			context
+				.logger()
+				.log("No field found for", cactusField and cactusField.Name or spawner.Name, "or field not unlocked")
 			context.monsterSpawners()[spawner.Name] = nil
 
 			if v135 then

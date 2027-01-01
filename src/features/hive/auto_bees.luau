@@ -15,7 +15,7 @@ return function(context)
 				local cell = context.state().hive.Cells:FindFirstChild("C" .. context.cfg().hive.bee)
 
 				if not cell or not cellX or not cellY then
-					context.controls["Auto Gifted Basic Bee"].Set(false)
+					context.controls["Auto Gifted Basic"].Set(false)
 					context.ui().Notify("Auto Gifted Basic Bee", "No bee selected")
 					context.cfg().hive.bee = false
 					finished = true
