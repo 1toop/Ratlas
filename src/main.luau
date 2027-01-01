@@ -79,6 +79,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 		end
 
 		local cfg = require("@s/core/config/defaults")()
+		local drawRoute = require("@s/movement/draw_route")()
 
 		local farmPriorityNames = require("@s/farming/priorities/defaults")()
 
@@ -174,6 +175,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 		end
 
 		stopMovement = function()
+			drawRoute.Clear()
 			local humanoid = getHumanoid()
 
 			if humanoid.health ~= 0 then
@@ -703,6 +705,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				webhook = ui.AddTab("Webhook", "rbxassetid://10723426722", true),
 				config = ui.AddTab("Config", "rbxassetid://10734950309", true),
 				debug = ui.AddTab("Debug", "rbxassetid://10709782845", true),
+				dev = ui.AddTab("Dev", "rbxassetid://10709807111", true),
 			}
 
 			currentField = nil
@@ -1076,6 +1079,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 		do
 			goTo, goToField = require("@s/movement/travel")({
 				cfg = live.cfg,
+				drawRoute = drawRoute,
 				currentField = live.currentField,
 				currentFieldName = function()
 					return currentFieldName
@@ -2458,6 +2462,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 		end
 
 		ScreenGui.Destroying:Connect(function()
+			drawRoute.Clear()
 			local character = localPlayer.Character
 			if character and character:FindFirstChild("Humanoid") and character:FindFirstChild("HumanoidRootPart") then
 				stopMovement()
@@ -2721,6 +2726,15 @@ local function runRatlas(selectedConfigName, selectedConfig)
 						return
 					end
 					updateAvailableFields()
+					local waypoints = require("@s/features/dev/waypoints")({
+						controls = controls,
+						threads = threads,
+						state = live.state,
+						logger = live.logger,
+						goTo = goTo,
+						stopMovement = stopMovement,
+					})
+
 					require("@s/ui/schema/farming")({
 						cfg = live.cfg,
 						state = live.state,
@@ -2741,6 +2755,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 						saveConfig = saveConfig,
 						setFacing = setFacing,
 						stopMovement = stopMovement,
+						stopWaypoint = waypoints.stop,
 						threads = threads,
 						tokenPriority = tokenPriority,
 						watchBalloons = watchBalloons,
@@ -2906,6 +2921,19 @@ local function runRatlas(selectedConfigName, selectedConfig)
 							threadCount += 1
 							return threadCount
 						end,
+					})
+
+					require("@s/ui/schema/dev")({
+						controls = controls,
+						drawRoute = drawRoute,
+						StarterGui = getService("StarterGui"),
+						TeleportService = TeleportService,
+						localPlayer = localPlayer,
+						getRootPart = getRootPart,
+						ui = function()
+							return ui
+						end,
+						waypoints = waypoints,
 					})
 
 					return true

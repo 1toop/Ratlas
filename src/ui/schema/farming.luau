@@ -57,7 +57,11 @@ return function(context)
 		context.controls["Field Interval"] = fieldIntervalSlider
 		fieldIntervalSlider.SetVisible(false)
 
-		Farming.AddSwitch("Autofarm", function(n)
+		context.controls.Autofarm = Farming.AddSwitch("Autofarm", function(n)
+			if n then
+				context.stopWaypoint()
+			end
+
 			if n and not context.state().stop and not context.threads:Get("Autofarm") then
 				context.threads:Add("Autofarm", context.autofarmLoop)
 			elseif not n and context.threads:Get("Autofarm") then

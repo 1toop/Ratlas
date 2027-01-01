@@ -5,6 +5,9 @@ return function()
 			jumpshortcuts = false,
 			cannon = false,
 		},
+		dev = {
+			drawpaths = false,
+		},
 		autofarm = {
 			enabled = false,
 			autosprinkler = false,

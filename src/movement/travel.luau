@@ -1,32 +1,5 @@
 return function(context)
-	local function travelTo(to, stepLabel)
-		if context.getHumanoid().Health == 0 then
-			error("return", 0)
-		end
-
-		context.waitForLanding()
-		context.state().break1 = nil
-		local cannon = context.cfg().vars.cannon
-		local path, reason = context.findPath(context.getRootPart().Position, to, cannon)
-
-		if reason == "gift_goal" or reason == "gift_start" then
-			context.logger().warn("Path blocked by a gift", stepLabel and "(" .. stepLabel .. ")" or nil)
-			task.wait(1)
-			return
-		end
-
-		if not path and context.distanceTo(context.localPlayer.SpawnPos.Value.Position, true) > 9 then
-			context.logger().warn("No path found", stepLabel and "(" .. stepLabel .. ")" or nil)
-			context.getHumanoid().Health = 0
-			context.localPlayer.CharacterAdded:Wait()
-			task.wait(1)
-			error("return", 0)
-		elseif not path then
-			context.logger().warn("No path found", stepLabel and "(" .. stepLabel .. ")" or nil)
-			task.wait(1)
-			error("return", 0)
-		end
-
+	local function followPath(path)
 		for _, waypoint in ipairs(path) do
 			if not (not context.state().break1 and context.getHumanoid().Health ~= 0) then
 				break
@@ -102,6 +75,51 @@ return function(context)
 
 				position2 = context.getRootPart().Position
 			end
+		end
+	end
+
+	local function travelTo(to, stepLabel)
+		if context.getHumanoid().Health == 0 then
+			error("return", 0)
+		end
+
+		context.waitForLanding()
+		context.state().break1 = nil
+		local cannon = context.cfg().vars.cannon
+		local path, reason = context.findPath(context.getRootPart().Position, to, cannon)
+
+		if reason == "gift_goal" or reason == "gift_start" then
+			context.logger().warn("Path blocked by a gift", stepLabel and "(" .. stepLabel .. ")" or nil)
+			task.wait(1)
+			return
+		end
+
+		if not path and context.distanceTo(context.localPlayer.SpawnPos.Value.Position, true) > 9 then
+			context.logger().warn("No path found", stepLabel and "(" .. stepLabel .. ")" or nil)
+			context.getHumanoid().Health = 0
+			context.localPlayer.CharacterAdded:Wait()
+			task.wait(1)
+			error("return", 0)
+		elseif not path then
+			context.logger().warn("No path found", stepLabel and "(" .. stepLabel .. ")" or nil)
+			task.wait(1)
+			error("return", 0)
+		end
+
+		local route
+		if context.cfg().dev.drawpaths then
+			route = context.drawRoute.Draw(context.getRootPart().Position, path)
+		end
+
+		if not route then
+			followPath(path)
+			return
+		end
+
+		local ok, err = pcall(followPath, path)
+		context.drawRoute.Clear(route)
+		if not ok then
+			error(err, 0)
 		end
 	end
 

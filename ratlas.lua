@@ -16,6 +16,9 @@ return function()
 			jumpshortcuts = false,
 			cannon = false,
 		},
+		dev = {
+			drawpaths = false,
+		},
 		autofarm = {
 			enabled = false,
 			autosprinkler = false,
@@ -582,6 +585,108 @@ end
 end
 __ratlas_modules[2] = function()
 return function()
+	local folder
+	local pathColor = Color3.fromRGB(170, 195, 235)
+	local waypointSize = Vector3.new(1.6, 1.6, 1.6)
+	local endpointSize = Vector3.new(2.2, 2.2, 2.2)
+
+	local function clear(route)
+		route = route or folder
+		if route then
+			if route == folder then
+				folder = nil
+			end
+			route:Destroy()
+		end
+	end
+
+	local function part(parent, name, frame, size)
+		local value = Instance.new("Part")
+		value.Name = name
+		value.Anchored = true
+		value.CanCollide = false
+		value.CanTouch = false
+		value.CanQuery = false
+		value.CastShadow = false
+		value.Material = Enum.Material.Neon
+		value.CFrame = frame
+		value.Size = size
+		value.Color = pathColor
+		value.Parent = parent
+		return value
+	end
+
+	local function label(parent, position, text)
+		local billboard = Instance.new("BillboardGui")
+		billboard.Size = UDim2.fromOffset(100, 20)
+		billboard.StudsOffsetWorldSpace = Vector3.new(0, 1.8, 0)
+		billboard.MaxDistance = 90
+		billboard.AlwaysOnTop = true
+		billboard.Parent = part(parent, text, CFrame.new(position), endpointSize)
+
+		local textLabel = Instance.new("TextLabel")
+		textLabel.Size = UDim2.fromScale(1, 1)
+		textLabel.BackgroundTransparency = 1
+		textLabel.Font = Enum.Font.GothamBold
+		textLabel.TextColor3 = pathColor
+		textLabel.TextStrokeTransparency = 0
+		textLabel.TextSize = 14
+		textLabel.Text = text
+		textLabel.Parent = billboard
+	end
+
+	local function draw(start, path)
+		clear()
+		local last = path[#path]
+		if not last then
+			return nil
+		end
+
+		local route = Instance.new("Folder")
+		route.Name = "RatlasRoute"
+		folder = route
+
+		local goal = last.Position
+		local from = start
+		for _, point in ipairs(path) do
+			local to = point.Position
+			local oldFrom = from
+			from = to
+
+			if to ~= start and to ~= goal and to ~= oldFrom then
+				local marker = part(route, "Waypoint", CFrame.new(to), waypointSize)
+				marker.Shape = Enum.PartType.Ball
+			end
+
+			local delta = to - oldFrom
+			local length = delta.Magnitude
+			if length > 0 then
+				local direction = delta / length
+				local axis = math.abs(direction.Y) > 0.95 and Vector3.zAxis or Vector3.yAxis
+				local right = direction:Cross(axis).Unit
+				local up = right:Cross(direction)
+				local frame = CFrame.fromMatrix((oldFrom + to) / 2, right, up, -direction)
+				part(route, "Segment", frame, Vector3.new(0.32, 0.32, length))
+			end
+		end
+
+		if start == goal then
+			label(route, start, "Start / End")
+		else
+			label(route, start, "Start")
+			label(route, goal, "End")
+		end
+
+		route.Parent = workspace
+		return route
+	end
+
+	return { Draw = draw, Clear = clear }
+end
+
+end
+__ratlas_modules[3] = function()
+return function()
 	return {
 		"Combo Coconuts",
 		"Showers",
@@ -608,7 +713,7 @@ return function()
 end
 
 end
-__ratlas_modules[3] = function()
+__ratlas_modules[4] = function()
 return function(getConfig, farmPriorityNames)
 	return function()
 		local order = {}
@@ -635,7 +740,7 @@ return function(getConfig, farmPriorityNames)
 end
 
 end
-__ratlas_modules[4] = function()
+__ratlas_modules[5] = function()
 return function()
 	return {
 		{ name = "Inspire", icon = "2000457501" },
@@ -653,7 +758,7 @@ return function()
 end
 
 end
-__ratlas_modules[5] = function()
+__ratlas_modules[6] = function()
 return function()
 	local lastTotal, lastChallenge, started
 	local sessionGain = 0
@@ -720,7 +825,7 @@ return function()
 end
 
 end
-__ratlas_modules[6] = function()
+__ratlas_modules[7] = function()
 return function()
 	return {
 		["Paper Planter"] = 1,
@@ -865,7 +970,7 @@ return function()
 end
 
 end
-__ratlas_modules[7] = function()
+__ratlas_modules[8] = function()
 return function()
 	return {
 		emojis = {
@@ -998,7 +1103,7 @@ return function()
 end
 
 end
-__ratlas_modules[8] = function()
+__ratlas_modules[9] = function()
 return function()
 	return {
 		blender = {
@@ -1042,7 +1147,7 @@ return function()
 end
 
 end
-__ratlas_modules[9] = function()
+__ratlas_modules[10] = function()
 return function(gameApi, getSecureCall, setSecureCall, nextThreadId, threads, ReplicatedStorage, gameGui, localPlayer)
 	gameApi.SetupSecureCall = function()
 		if not getSecureCall() then
@@ -1173,7 +1278,7 @@ return function(gameApi, getSecureCall, setSecureCall, nextThreadId, threads, Re
 end
 
 end
-__ratlas_modules[10] = function()
+__ratlas_modules[11] = function()
 local mergeTable
 mergeTable = function(target, source)
 	for k, value in pairs(target) do
@@ -1189,7 +1294,7 @@ end
 return mergeTable
 
 end
-__ratlas_modules[11] = function()
+__ratlas_modules[12] = function()
 return function(list, text, byKey)
 	if not byKey then
 		for _, item in ipairs(list) do
@@ -1209,7 +1314,7 @@ return function(list, text, byKey)
 end
 
 end
-__ratlas_modules[12] = function()
+__ratlas_modules[13] = function()
 return function(number)
 	local rounded = math.round(number)
 	if rounded == 0 then
@@ -1234,7 +1339,7 @@ return function(number)
 end
 
 end
-__ratlas_modules[13] = function()
+__ratlas_modules[14] = function()
 return function(seconds)
 	return string.format(
 		"%02i:%02i:%02i",
@@ -1245,7 +1350,7 @@ return function(seconds)
 end
 
 end
-__ratlas_modules[14] = function()
+__ratlas_modules[15] = function()
 local deepCopy
 
 deepCopy = function(source)
@@ -1265,7 +1370,7 @@ end
 return deepCopy
 
 end
-__ratlas_modules[15] = function()
+__ratlas_modules[16] = function()
 return function(planterName, fieldName, itemName)
 	if
 		(
@@ -1301,7 +1406,7 @@ return function(planterName, fieldName, itemName)
 end
 
 end
-__ratlas_modules[16] = function()
+__ratlas_modules[17] = function()
 local serializeTable
 
 serializeTable = function(value, depth)
@@ -1333,7 +1438,7 @@ end
 return serializeTable
 
 end
-__ratlas_modules[17] = function()
+__ratlas_modules[18] = function()
 return function(threads, connections)
 	threads.Add = function(manager, threadId, callback)
 		local thread = task.spawn(callback)
@@ -1401,7 +1506,7 @@ return function(threads, connections)
 end
 
 end
-__ratlas_modules[18] = function()
+__ratlas_modules[19] = function()
 return function(uiParts, uicolor, color_3, color_4, color_5)
 	local Frame = Instance.new("Frame")
 	Frame.Name = "Bar"
@@ -1806,7 +1911,7 @@ return function(uiParts, uicolor, color_3, color_4, color_5)
 end
 
 end
-__ratlas_modules[19] = function()
+__ratlas_modules[20] = function()
 return function(context)
 	do
 		local TextService = context.getService("TextService")
@@ -2066,7 +2171,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[20] = function()
+__ratlas_modules[21] = function()
 return function(context)
 	do
 		local ImageButton2 = Instance.new("ImageButton")
@@ -2266,7 +2371,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[21] = function()
+__ratlas_modules[22] = function()
 return function(context)
 	return function(tabName, image, twoColumn, v71)
 		local clone = context.uiParts.tabbutton:Clone()
@@ -2404,7 +2509,7 @@ return function(context)
 				return context.nextThreadId()
 			end
 
-			__ratlas_require(22)(
+			__ratlas_require(23)(
 				folderApi,
 				context.uiParts,
 				box,
@@ -2416,15 +2521,15 @@ return function(context)
 				context.TweenService
 			)
 
-			__ratlas_require(23)(folderApi, context.uiParts, box, context.fieldClones, clone, function()
+			__ratlas_require(24)(folderApi, context.uiParts, box, context.fieldClones, clone, function()
 				return context.cfg()
 			end, function()
 				return context.ui()
 			end, context.saveConfig, context.localPlayer)
 
-			__ratlas_require(24)(folderApi, context.uiParts, box, context.fieldClones, clone)
+			__ratlas_require(25)(folderApi, context.uiParts, box, context.fieldClones, clone)
 
-			__ratlas_require(25)(
+			__ratlas_require(26)(
 				folderApi,
 				context.uiParts,
 				box,
@@ -2458,7 +2563,7 @@ return function(context)
 				context.getDragState()[callback] = "slider"
 			end
 
-			__ratlas_require(26)(
+			__ratlas_require(27)(
 				folderApi,
 				context.uiParts,
 				box,
@@ -2790,7 +2895,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[22] = function()
+__ratlas_modules[23] = function()
 return function(folderApi, uiParts, box, fieldClones, clone, threads, nextThreadId, localPlayer, TweenService)
 	folderApi.AddHorizontalAlignment = function(n)
 		local H = uiParts.ha:Clone()
@@ -2864,7 +2969,7 @@ return function(folderApi, uiParts, box, fieldClones, clone, threads, nextThread
 end
 
 end
-__ratlas_modules[23] = function()
+__ratlas_modules[24] = function()
 return function(folderApi, uiParts, box, fieldClones, clone, getConfig, getUi, saveConfig, localPlayer)
 	folderApi.AddSwitch = function(text, callback, configSource, configKey, options)
 		local switchApi = {}
@@ -3029,7 +3134,7 @@ return function(folderApi, uiParts, box, fieldClones, clone, getConfig, getUi, s
 end
 
 end
-__ratlas_modules[24] = function()
+__ratlas_modules[25] = function()
 return function(folderApi, uiParts, box, fieldClones, clone)
 	folderApi.AddTextBox = function(placeholderText, callback, text, skipInitialCallback, options)
 		local textBoxApi = {}
@@ -3081,7 +3186,7 @@ return function(folderApi, uiParts, box, fieldClones, clone)
 end
 
 end
-__ratlas_modules[25] = function()
+__ratlas_modules[26] = function()
 return function(
 	folderApi,
 	uiParts,
@@ -3582,7 +3687,7 @@ return function(
 end
 
 end
-__ratlas_modules[26] = function()
+__ratlas_modules[27] = function()
 return function(
 	folderApi,
 	uiParts,
@@ -3684,7 +3789,7 @@ return function(
 end
 
 end
-__ratlas_modules[27] = function()
+__ratlas_modules[28] = function()
 return function(context)
 	return function()
 		local previous = context.ScreenGui:FindFirstChild("Modal")
@@ -3860,7 +3965,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[28] = function()
+__ratlas_modules[29] = function()
 return function(context)
 	return function()
 		local previous = context.ScreenGui:FindFirstChild("Modal")
@@ -4009,7 +4114,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[29] = function()
+__ratlas_modules[30] = function()
 return function(context)
 	return function(text, entryNames, entryInfo)
 		local Modal = context.ScreenGui:FindFirstChild("Modal")
@@ -5113,7 +5218,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[30] = function()
+__ratlas_modules[31] = function()
 return function(context)
 	return function(text, amuletKey, v70)
 		local Modal = context.ScreenGui:FindFirstChild("Modal")
@@ -5520,7 +5625,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[31] = function()
+__ratlas_modules[32] = function()
 return function(context)
 	return function(text, text2)
 		if context.ScreenGui:FindFirstChild("Tooltip") then
@@ -5579,7 +5684,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[32] = function()
+__ratlas_modules[33] = function()
 return function(context)
 	local setField = function(fieldName)
 		if context.currentFieldName() ~= fieldName then
@@ -5987,7 +6092,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[33] = function()
+__ratlas_modules[34] = function()
 return function()
 	return {
 		antfire = {},
@@ -6055,7 +6160,7 @@ return function()
 end
 
 end
-__ratlas_modules[34] = function()
+__ratlas_modules[35] = function()
 return function(context)
 	if workspace:FindFirstChild("Collectibles") then
 		context.connections:Add(
@@ -6082,7 +6187,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[35] = function()
+__ratlas_modules[36] = function()
 return function(context)
 	local slotIcons = {
 		["rbxassetid://3690982763"] = "sprinkler",
@@ -6137,7 +6242,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[36] = function()
+__ratlas_modules[37] = function()
 return function(context)
 	context.connections:Add(
 		"planters",
@@ -6197,7 +6302,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[37] = function()
+__ratlas_modules[38] = function()
 return function(context)
 	do
 		local bossMobKeys = {
@@ -6299,7 +6404,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[38] = function()
+__ratlas_modules[39] = function()
 return function(context)
 	context.connections:Add(
 		"particles",
@@ -6468,7 +6573,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[39] = function()
+__ratlas_modules[40] = function()
 return function(context)
 	local watchBalloons, watchClouds, watchDupedTokens, watchStations
 
@@ -6667,7 +6772,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[40] = function()
+__ratlas_modules[41] = function()
 return function(context)
 	return function(enable)
 		if not (not enable or context.connections:Get("alert")) then
@@ -6875,7 +6980,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[41] = function()
+__ratlas_modules[42] = function()
 return function(context)
 	local watchFlowers, watchBlooms
 
@@ -6947,7 +7052,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[42] = function()
+__ratlas_modules[43] = function()
 return function(context)
 	local watchNpcBees, watchRbcMobs
 
@@ -7051,7 +7156,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[43] = function()
+__ratlas_modules[44] = function()
 return function(context)
 	local findMeteor
 
@@ -7082,7 +7187,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[44] = function()
+__ratlas_modules[45] = function()
 return function(
 	input,
 	getSecureCall,
@@ -7218,7 +7323,7 @@ return function(
 end
 
 end
-__ratlas_modules[45] = function()
+__ratlas_modules[46] = function()
 return function(inventory, getGameApi, getSecureCall)
 	inventory.GetName = function(owner, eggKey)
 		if not owner.names then
@@ -7340,7 +7445,7 @@ return function(inventory, getGameApi, getSecureCall)
 end
 
 end
-__ratlas_modules[46] = function()
+__ratlas_modules[47] = function()
 return function(getTimer, setTimer, getGameApi, getSecureCall)
 	local mobCooldown
 	mobCooldown = function(spawner, asText)
@@ -7408,7 +7513,7 @@ return function(getTimer, setTimer, getGameApi, getSecureCall)
 end
 
 end
-__ratlas_modules[47] = function()
+__ratlas_modules[48] = function()
 return function(getConfig, planterInfo, isPlanterItemConflict)
 	return function(planter, withName, v67)
 		if not planter then
@@ -7551,7 +7656,7 @@ return function(getConfig, planterInfo, isPlanterItemConflict)
 end
 
 end
-__ratlas_modules[48] = function()
+__ratlas_modules[49] = function()
 return function(getNodes, getLinks)
 	return function(from, to, useCannon, nodes, links)
 		local nodePositions = nodes or getNodes()
@@ -7797,7 +7902,7 @@ return function(getNodes, getLinks)
 end
 
 end
-__ratlas_modules[49] = function()
+__ratlas_modules[50] = function()
 return function(getHumanoid, distanceTo, connections, RunService)
 	return function(target, timeout, range)
 		if getHumanoid().Health == 0 then
@@ -7859,7 +7964,7 @@ return function(getHumanoid, distanceTo, connections, RunService)
 end
 
 end
-__ratlas_modules[50] = function()
+__ratlas_modules[51] = function()
 return function(getState, getPathLinks, getCannonLinks, getJumpLinks)
 	local function setCannonPaths(enable)
 		if not enable or getState().cannon then
@@ -7909,36 +8014,9 @@ return function(getState, getPathLinks, getCannonLinks, getJumpLinks)
 end
 
 end
-__ratlas_modules[51] = function()
+__ratlas_modules[52] = function()
 return function(context)
-	local function travelTo(to, stepLabel)
-		if context.getHumanoid().Health == 0 then
-			error("return", 0)
-		end
-
-		context.waitForLanding()
-		context.state().break1 = nil
-		local cannon = context.cfg().vars.cannon
-		local path, reason = context.findPath(context.getRootPart().Position, to, cannon)
-
-		if reason == "gift_goal" or reason == "gift_start" then
-			context.logger().warn("Path blocked by a gift", stepLabel and "(" .. stepLabel .. ")" or nil)
-			task.wait(1)
-			return
-		end
-
-		if not path and context.distanceTo(context.localPlayer.SpawnPos.Value.Position, true) > 9 then
-			context.logger().warn("No path found", stepLabel and "(" .. stepLabel .. ")" or nil)
-			context.getHumanoid().Health = 0
-			context.localPlayer.CharacterAdded:Wait()
-			task.wait(1)
-			error("return", 0)
-		elseif not path then
-			context.logger().warn("No path found", stepLabel and "(" .. stepLabel .. ")" or nil)
-			task.wait(1)
-			error("return", 0)
-		end
-
+	local function followPath(path)
 		for _, waypoint in ipairs(path) do
 			if not (not context.state().break1 and context.getHumanoid().Health ~= 0) then
 				break
@@ -8017,6 +8095,51 @@ return function(context)
 		end
 	end
 
+	local function travelTo(to, stepLabel)
+		if context.getHumanoid().Health == 0 then
+			error("return", 0)
+		end
+
+		context.waitForLanding()
+		context.state().break1 = nil
+		local cannon = context.cfg().vars.cannon
+		local path, reason = context.findPath(context.getRootPart().Position, to, cannon)
+
+		if reason == "gift_goal" or reason == "gift_start" then
+			context.logger().warn("Path blocked by a gift", stepLabel and "(" .. stepLabel .. ")" or nil)
+			task.wait(1)
+			return
+		end
+
+		if not path and context.distanceTo(context.localPlayer.SpawnPos.Value.Position, true) > 9 then
+			context.logger().warn("No path found", stepLabel and "(" .. stepLabel .. ")" or nil)
+			context.getHumanoid().Health = 0
+			context.localPlayer.CharacterAdded:Wait()
+			task.wait(1)
+			error("return", 0)
+		elseif not path then
+			context.logger().warn("No path found", stepLabel and "(" .. stepLabel .. ")" or nil)
+			task.wait(1)
+			error("return", 0)
+		end
+
+		local route
+		if context.cfg().dev.drawpaths then
+			route = context.drawRoute.Draw(context.getRootPart().Position, path)
+		end
+
+		if not route then
+			followPath(path)
+			return
+		end
+
+		local ok, err = pcall(followPath, path)
+		context.drawRoute.Clear(route)
+		if not ok then
+			error(err, 0)
+		end
+	end
+
 	local goTo = function(target, label)
 		if context.distanceTo(target) > 10 then
 			context.state().stopface = true
@@ -8064,7 +8187,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[52] = function()
+__ratlas_modules[53] = function()
 return function(context)
 	context.handlers()["Pineapple Patch"] = function(waypoint)
 		context.useToyAt("Red Cannon", "Fire the Red Cannon")
@@ -8602,7 +8725,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[53] = function()
+__ratlas_modules[54] = function()
 return function()
 	return {
 		[2799] = {
@@ -8706,7 +8829,7 @@ return function()
 end
 
 end
-__ratlas_modules[54] = function()
+__ratlas_modules[55] = function()
 return function()
 	return {
 		{
@@ -37590,7 +37713,7 @@ return function()
 end
 
 end
-__ratlas_modules[55] = function()
+__ratlas_modules[56] = function()
 return function()
 	return {
 		[1301] = { [2423] = "Jump1", [2441] = "Jump1", [2432] = "Jump1" },
@@ -37619,13 +37742,13 @@ return function()
 end
 
 end
-__ratlas_modules[56] = function()
+__ratlas_modules[57] = function()
 return function()
 	return { 3258, 3259, 3260 }
 end
 
 end
-__ratlas_modules[57] = function()
+__ratlas_modules[58] = function()
 return function()
 	return {
 		Vector3.new(47, 30, 479),
@@ -41071,7 +41194,7 @@ return function()
 end
 
 end
-__ratlas_modules[58] = function()
+__ratlas_modules[59] = function()
 return function(context)
 	context.setBuffs({})
 
@@ -41416,7 +41539,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[59] = function()
+__ratlas_modules[60] = function()
 return function(context)
 	local function getBoostedFields()
 		local boostedList = {}
@@ -42971,7 +43094,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[60] = function()
+__ratlas_modules[61] = function()
 return function(context)
 	local tokenFilter = {
 		ignored = {
@@ -43489,7 +43612,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[61] = function()
+__ratlas_modules[62] = function()
 return function(getGameApi, getLogger, getSecureCall, RunService, gameGui)
 	return {
 		blacklist = {},
@@ -43691,7 +43814,7 @@ return function(getGameApi, getLogger, getSecureCall, RunService, gameGui)
 end
 
 end
-__ratlas_modules[62] = function()
+__ratlas_modules[63] = function()
 return function(context)
 	local handleAmuletPopup, autoStarAmulet, autoMoonAmulet
 
@@ -44071,7 +44194,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[63] = function()
+__ratlas_modules[64] = function()
 return function(context)
 	local skipDialog = function(dialog, v120, pickFirstOption)
 		local optionFrame = dialog.OptionFrame
@@ -44196,7 +44319,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[64] = function()
+__ratlas_modules[65] = function()
 return function(context)
 	local function claimHiveSlot(slotIndex)
 		local hive = workspace.Honeycombs:FindFirstChild("Hive" .. slotIndex)
@@ -44315,7 +44438,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[65] = function()
+__ratlas_modules[66] = function()
 return function(context)
 	local autoGiftedBasic, autoMutations, autoRoyalJelly
 
@@ -44854,7 +44977,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[66] = function()
+__ratlas_modules[67] = function()
 return function(context)
 	local discord = context.discord
 	local reportStatus
@@ -46827,7 +46950,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 end
 
 end
-__ratlas_modules[67] = function()
+__ratlas_modules[68] = function()
 return function(context)
 	local getTimer = context.getTimer
 	local setTimer = context.setTimer
@@ -46887,7 +47010,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[68] = function()
+__ratlas_modules[69] = function()
 return function(context)
 	local controls = context.controls
 	local reportStatus = context.reportStatus
@@ -46973,7 +47096,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[69] = function()
+__ratlas_modules[70] = function()
 return function(context)
 	local controls = context.controls
 
@@ -47038,7 +47161,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[70] = function()
+__ratlas_modules[71] = function()
 return function(farmState, context)
 	local function clearSprinklers()
 		farmState.field = nil
@@ -47177,7 +47300,7 @@ return function(farmState, context)
 end
 
 end
-__ratlas_modules[71] = function()
+__ratlas_modules[72] = function()
 return function(context)
 	local questTasks = context.questTasks
 	local threads = context.threads
@@ -47383,7 +47506,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[72] = function()
+__ratlas_modules[73] = function()
 return function()
 	local tokenPriority = {
 		autofarm = {
@@ -47477,7 +47600,7 @@ return function()
 end
 
 end
-__ratlas_modules[73] = function()
+__ratlas_modules[74] = function()
 return function(getConfig, getTracked, getCurrentField, getHumanoid, getFieldAt, isPathClear, distanceTo, lobByIcon)
 	return function(opts)
 		if
@@ -47543,20 +47666,20 @@ return function(getConfig, getTracked, getCurrentField, getHumanoid, getFieldAt,
 end
 
 end
-__ratlas_modules[74] = function()
+__ratlas_modules[75] = function()
 return function(context)
-	local canReachBubble = __ratlas_require(75)(context)
-	local pickFlameCluster = __ratlas_require(76)(context)
-	local pickOrdinary = __ratlas_require(77)(context, pickFlameCluster, canReachBubble)
-	local pickPrecise = __ratlas_require(78)(context)
-	local pickShower = __ratlas_require(79)(context)
-	local pickPetal = __ratlas_require(80)(context)
-	local pickBloom = __ratlas_require(81)(context)
-	local pickCoconut = __ratlas_require(82)(context)
-	local pickPuppyBall = __ratlas_require(83)(context)
-	local pickDigitalMorphs, pickDigitalMorphsFinal = __ratlas_require(84)(context)
-	local pickDigitalTokens, pickDigitalTokensFinal = __ratlas_require(85)(context)
-	local pickLootMode = __ratlas_require(86)(context, pickOrdinary, pickFlameCluster, canReachBubble)
+	local canReachBubble = __ratlas_require(76)(context)
+	local pickFlameCluster = __ratlas_require(77)(context)
+	local pickOrdinary = __ratlas_require(78)(context, pickFlameCluster, canReachBubble)
+	local pickPrecise = __ratlas_require(79)(context)
+	local pickShower = __ratlas_require(80)(context)
+	local pickPetal = __ratlas_require(81)(context)
+	local pickBloom = __ratlas_require(82)(context)
+	local pickCoconut = __ratlas_require(83)(context)
+	local pickPuppyBall = __ratlas_require(84)(context)
+	local pickDigitalMorphs, pickDigitalMorphsFinal = __ratlas_require(85)(context)
+	local pickDigitalTokens, pickDigitalTokensFinal = __ratlas_require(86)(context)
+	local pickLootMode = __ratlas_require(87)(context, pickOrdinary, pickFlameCluster, canReachBubble)
 	local targets = {
 		precise = pickPrecise,
 		shower = pickShower,
@@ -47569,10 +47692,10 @@ return function(context)
 		digitalMorphsFinal = pickDigitalMorphsFinal,
 		digitalTokensFinal = pickDigitalTokensFinal,
 	}
-	local pickActiveCombo = __ratlas_require(87)(context, targets, pickFlameCluster, canReachBubble)
+	local pickActiveCombo = __ratlas_require(88)(context, targets, pickFlameCluster, canReachBubble)
 	local pickRegular =
-		__ratlas_require(88)(context, targets, pickOrdinary, pickFlameCluster, canReachBubble)
-	local pickComboSearch = __ratlas_require(89)(context, targets, pickFlameCluster, canReachBubble)
+		__ratlas_require(89)(context, targets, pickOrdinary, pickFlameCluster, canReachBubble)
+	local pickComboSearch = __ratlas_require(90)(context, targets, pickFlameCluster, canReachBubble)
 
 	local function pickBaseTarget(opts, view)
 		local tracked = view or context.tracked()
@@ -47692,7 +47815,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[75] = function()
+__ratlas_modules[76] = function()
 return function(context)
 	return function(bubble, distance)
 		if bubble.Name ~= true or not bubble.End then
@@ -47711,7 +47834,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[76] = function()
+__ratlas_modules[77] = function()
 return function(context)
 	return function(opts, tracked)
 		local flameClusters = {}
@@ -47769,7 +47892,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[77] = function()
+__ratlas_modules[78] = function()
 return function(context, pickFlameCluster, canReachBubble)
 	return function(opts, tracked, autofarm, bestToken, fallbackToken, bestTarget)
 		local linkDistance, tokenIsCached, icon, tokenDistance, buffName, buffTimeLeft, buffTile, timerStart, timerDur, scale, cloudDistance, fuzzDistance, bubbleDistance, flameClusters, bestCluster, flameIsObject, joinedCluster, scorchingStacks, scale2, leafDistance
@@ -48115,7 +48238,7 @@ return function(context, pickFlameCluster, canReachBubble)
 end
 
 end
-__ratlas_modules[78] = function()
+__ratlas_modules[79] = function()
 return function(context)
 	return function(opts, tracked, autofarm, preciseCount, bestPrecise, scorchingStarAura, standInPrecise)
 		local precision, preciseMarkActive, preciseMarkCount, name, isPurpleMark, preciseKind, preciseDistance, precise2Kind, ownGroup, otherMark, sameGroupMark, precise2Distance
@@ -48264,7 +48387,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[79] = function()
+__ratlas_modules[80] = function()
 return function(context)
 	return function(opts, tracked, autofarm, bestTarget)
 		local showerWalkTime, start, showerArrival, showerScore
@@ -48301,7 +48424,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[80] = function()
+__ratlas_modules[81] = function()
 return function(context)
 	return function(opts, tracked, autofarm, bestTarget)
 		local petalDistance
@@ -48341,7 +48464,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[81] = function()
+__ratlas_modules[82] = function()
 return function(context)
 	return function(opts, tracked, bestBloom)
 		local Stem, bloomDistance
@@ -48371,7 +48494,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[82] = function()
+__ratlas_modules[83] = function()
 return function(context)
 	return function(opts, tracked, autofarm, bestTarget)
 		local coconutWalkTime, start6, coconutArrival, coconutScore
@@ -48419,7 +48542,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[83] = function()
+__ratlas_modules[84] = function()
 return function(context)
 	return function(opts, tracked, autofarm)
 		if
@@ -48449,7 +48572,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[84] = function()
+__ratlas_modules[85] = function()
 return function(context)
 	local function pickDigitalMorphs(opts, tracked, autofarm)
 		local target3, now, start3, target2, now2, start4
@@ -48547,7 +48670,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[85] = function()
+__ratlas_modules[86] = function()
 return function(context)
 	local function pickDigitalTokens(opts, tracked, autofarm, bestTarget)
 		local target, now3, start5, duped, match, icon2, dupedDistance
@@ -48647,7 +48770,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[86] = function()
+__ratlas_modules[87] = function()
 return function(context, pickOrdinary, pickFlameCluster, canReachBubble)
 	return function(opts, tracked, autofarm, bestToken, fallbackToken, bestTarget)
 		local linkDistance, tokenIsCached, icon, tokenDistance, buffName, buffTimeLeft, buffTile, timerStart, timerDur, scale, cloudDistance, fuzzDistance, bubbleDistance, scorchingStacks, scale2, leafDistance
@@ -49014,7 +49137,7 @@ return function(context, pickOrdinary, pickFlameCluster, canReachBubble)
 end
 
 end
-__ratlas_modules[87] = function()
+__ratlas_modules[88] = function()
 return function(context, targets, pickFlameCluster, canReachBubble)
 	local pickPrecise = targets.precise
 	local pickShower = targets.shower
@@ -50006,7 +50129,7 @@ return function(context, targets, pickFlameCluster, canReachBubble)
 end
 
 end
-__ratlas_modules[88] = function()
+__ratlas_modules[89] = function()
 return function(context, targets, pickOrdinary, pickFlameCluster, canReachBubble)
 	local pickPrecise = targets.precise
 	local pickShower = targets.shower
@@ -50407,7 +50530,7 @@ return function(context, targets, pickOrdinary, pickFlameCluster, canReachBubble
 end
 
 end
-__ratlas_modules[89] = function()
+__ratlas_modules[90] = function()
 return function(context, targets, pickFlameCluster, canReachBubble)
 	local pickPrecise = targets.precise
 	local pickShower = targets.shower
@@ -51419,7 +51542,7 @@ return function(context, targets, pickFlameCluster, canReachBubble)
 end
 
 end
-__ratlas_modules[90] = function()
+__ratlas_modules[91] = function()
 return function(context)
 	local farmPriorityMasks = {
 		["Combo Coconuts"] = { combococonuts = true, comboamount = true },
@@ -51630,7 +51753,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[91] = function()
+__ratlas_modules[92] = function()
 return function(context)
 	local collectObject, collectTarget
 
@@ -51721,7 +51844,7 @@ return function(context)
 		return true
 	end
 
-	local dodgePrecise, followPrecise, dodgeMarks, followMarks = __ratlas_require(92)(context)
+	local dodgePrecise, followPrecise, dodgeMarks, followMarks = __ratlas_require(93)(context)
 
 	local function fieldCorners()
 		local x = context.vector().X
@@ -51953,7 +52076,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[92] = function()
+__ratlas_modules[93] = function()
 return function(context)
 	local function buildAvoidGrid(v128)
 		local nodePositions = {}
@@ -52408,7 +52531,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[93] = function()
+__ratlas_modules[94] = function()
 return function(context)
 	local farmStep, walkPattern, farmFor
 
@@ -52569,7 +52692,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[94] = function()
+__ratlas_modules[95] = function()
 return function(context)
 	local setFacing
 
@@ -52884,7 +53007,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[95] = function()
+__ratlas_modules[96] = function()
 return function(context)
 	local controls = context.controls
 	local reportStatus = context.reportStatus
@@ -53013,7 +53136,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[96] = function()
+__ratlas_modules[97] = function()
 return function(context)
 	local localPlayer = context.localPlayer
 	local RunService = context.RunService
@@ -53101,7 +53224,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[97] = function()
+__ratlas_modules[98] = function()
 return function(context)
 	local findPlanter
 
@@ -53308,7 +53431,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[98] = function()
+__ratlas_modules[99] = function()
 return function(context)
 	local planterRewards
 
@@ -54734,7 +54857,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[99] = function()
+__ratlas_modules[100] = function()
 return function(context)
 	return function(useOptions)
 		for _, materialName in ipairs({
@@ -55081,7 +55204,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[100] = function()
+__ratlas_modules[101] = function()
 return function(context)
 	return function()
 		local antChallenge = workspace.Toys["Ant Challenge"]
@@ -55348,7 +55471,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[101] = function()
+__ratlas_modules[102] = function()
 return function(context)
 	local windShrine
 
@@ -55446,7 +55569,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[102] = function()
+__ratlas_modules[103] = function()
 return function(context)
 	local useBlender
 
@@ -55552,7 +55675,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[103] = function()
+__ratlas_modules[104] = function()
 return function(context)
 	context.toyUse().Do = function(toySelf, name, v141)
 		local toyObject, position2, toyText, toyColor, text2, matchedKey, timeText, timeDigits, hours, minutes, strippedText, colonCount, seconds, now, ok2, ok3, activateButton, text, v155, v156, v157, v158, v159, v160, v161, v162, v163, now2, v164, now3, options, now4, v166, v167, v168, minigameLayer, now5, GuiGrid, v169, now6, now7, ok4, result, now8, ok5, result2
@@ -56529,7 +56652,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[104] = function()
+__ratlas_modules[105] = function()
 return function(context)
 	return function(v139)
 		local value = context.localPlayer.CoreStats.Honey.Value
@@ -56930,7 +57053,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[105] = function()
+__ratlas_modules[106] = function()
 return function(context)
 	local function instantConvert()
 		if context.cfg().convert.instantType["Honey Wreath"] then
@@ -57048,7 +57171,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[106] = function()
+__ratlas_modules[107] = function()
 return function(context)
 	local shouldConvert
 	local convertHoney
@@ -58087,7 +58210,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[107] = function()
+__ratlas_modules[108] = function()
 return function(context)
 	local function findFirefly(recentlySeen)
 		local closestFirefly = nil
@@ -58219,7 +58342,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[108] = function()
+__ratlas_modules[109] = function()
 return function(context)
 	local function findPuffshroom(v118, v119, v120)
 		if
@@ -58587,7 +58710,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[109] = function()
+__ratlas_modules[110] = function()
 return function(context)
 	local function destroyTotems()
 		for totem, pending in pairs(context.tracked().totems) do
@@ -58721,7 +58844,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[110] = function()
+__ratlas_modules[111] = function()
 return function(context)
 	local function findSprout()
 		local v123 = {}
@@ -59036,7 +59159,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[111] = function()
+__ratlas_modules[112] = function()
 return function(context)
 	local killCommando
 
@@ -59429,7 +59552,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[112] = function()
+__ratlas_modules[113] = function()
 return function(context)
 	local function killMondo(v126, v127)
 		local mondo = context.tracked().mondo
@@ -59660,7 +59783,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[113] = function()
+__ratlas_modules[114] = function()
 return function(context)
 	local function killStumpSnail(v127)
 		if
@@ -59743,7 +59866,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[114] = function()
+__ratlas_modules[115] = function()
 return function(context)
 	return function(field, cloudPosition, skipWindy)
 		if cloudPosition then
@@ -59771,7 +59894,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[115] = function()
+__ratlas_modules[116] = function()
 return function(context)
 	local runCombatTasks
 	runCombatTasks = function()
@@ -60791,7 +60914,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[116] = function()
+__ratlas_modules[117] = function()
 return function(context)
 	local function fightFieldMobs(v132, v133)
 		local spawner = context.monsterSpawners()[v132]
@@ -60931,7 +61054,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[117] = function()
+__ratlas_modules[118] = function()
 return function(getConfig, getState, findPuffshroom, findSprout, runSpawner)
 	return function()
 		if
@@ -60990,7 +61113,7 @@ return function(getConfig, getState, findPuffshroom, findSprout, runSpawner)
 end
 
 end
-__ratlas_modules[118] = function()
+__ratlas_modules[119] = function()
 return function(getLogger)
 	return {
 		bond = {
@@ -61347,7 +61470,7 @@ return function(getLogger)
 end
 
 end
-__ratlas_modules[119] = function()
+__ratlas_modules[120] = function()
 return function(context)
 	local function claimNpcQuest(label)
 		local v134 = 0
@@ -61431,7 +61554,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[120] = function()
+__ratlas_modules[121] = function()
 return function(context)
 	local runAutoQuest
 	runAutoQuest = function(options)
@@ -63753,7 +63876,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[121] = function()
+__ratlas_modules[122] = function()
 return function(context)
 	local rbc
 	rbc = {
@@ -64108,7 +64231,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[122] = function()
+__ratlas_modules[123] = function()
 return function(context)
 	local rbcAmuletCheck
 	rbcAmuletCheck = function()
@@ -65685,7 +65808,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[123] = function()
+__ratlas_modules[124] = function()
 return function(context)
 	local function findPartyMob(targetField)
 		local partyMobTrackers = {
@@ -65849,16 +65972,16 @@ return function(context)
 end
 
 end
-__ratlas_modules[124] = function()
+__ratlas_modules[125] = function()
 return function(context)
-	local progression = __ratlas_require(125)()
-	progression.HatchEgg = __ratlas_require(126)(context)
-	progression.Handle = __ratlas_require(127)(context)
+	local progression = __ratlas_require(126)()
+	progression.HatchEgg = __ratlas_require(127)(context)
+	progression.Handle = __ratlas_require(128)(context)
 	return progression
 end
 
 end
-__ratlas_modules[125] = function()
+__ratlas_modules[126] = function()
 return function()
 	return {
 		default = {
@@ -66057,7 +66180,7 @@ return function()
 end
 
 end
-__ratlas_modules[126] = function()
+__ratlas_modules[127] = function()
 return function(context)
 	return function(progression, honeycomb, eggType)
 		if next(honeycomb) then
@@ -66170,7 +66293,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[127] = function()
+__ratlas_modules[128] = function()
 return function(context)
 	return function(progression)
 		if progression.time then
@@ -67105,7 +67228,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[128] = function()
+__ratlas_modules[129] = function()
 return function(context)
 	local function runFarmTasks()
 		if context.cfg().beesmas.roboparty then
@@ -67739,7 +67862,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[129] = function()
+__ratlas_modules[130] = function()
 return function(
 	controls,
 	threads,
@@ -67818,7 +67941,7 @@ return function(
 end
 
 end
-__ratlas_modules[130] = function()
+__ratlas_modules[131] = function()
 return function(context)
 	if not isfolder("atlas") then
 		makefolder("atlas")
@@ -67901,7 +68024,93 @@ return function(context)
 end
 
 end
-__ratlas_modules[131] = function()
+__ratlas_modules[132] = function()
+return function(context)
+	local folders = {
+		Fields = "FlowerZones",
+		NPCs = "NPCs",
+		Shops = "Shops",
+		Toys = "Toys",
+	}
+	local active
+
+	local function options(category)
+		local names = {}
+		local folderName = folders[category]
+		local folder = folderName and workspace:FindFirstChild(folderName)
+
+		if folder then
+			for _, child in ipairs(folder:GetChildren()) do
+				table.insert(names, child.Name)
+			end
+		end
+
+		table.sort(names)
+		return names
+	end
+
+	local function stop()
+		if not active then
+			return
+		end
+
+		active = nil
+		context.threads:Cancel("Dev Waypoint")
+		context.stopMovement()
+		context.state().stopface = nil
+	end
+
+	local function move(category, name)
+		local folderName = folders[category]
+		local folder = folderName and workspace:FindFirstChild(folderName)
+		local object = folder and type(name) == "string" and folder:FindFirstChild(name)
+		if not object then
+			return false
+		end
+
+		local part
+		if category == "Fields" then
+			part = object
+		elseif category == "Shops" then
+			local items = object:FindFirstChild("Items")
+			part = items and items:FindFirstChildWhichIsA("BasePart")
+		else
+			part = object:FindFirstChild("Platform")
+		end
+
+		if not part or not part:IsA("BasePart") then
+			return false
+		end
+
+		local position = part.Position
+		stop()
+		context.controls.Autofarm.Set(false)
+		local ticket = {}
+		active = ticket
+		context.threads:Add("Dev Waypoint", function()
+			task.wait()
+			local ok, err = pcall(context.goTo, position, name)
+			if active == ticket then
+				active = nil
+				context.threads.list["Dev Waypoint"] = nil
+				context.state().stopface = nil
+				if not ok and err ~= "return" then
+					context.logger().warn("Waypoint:", err)
+				end
+			end
+		end)
+		return true
+	end
+
+	return {
+		options = options,
+		move = move,
+		stop = stop,
+	}
+end
+
+end
+__ratlas_modules[133] = function()
 return function(context)
 	local patternFolder, faceFolder, Puffshrooms, followFolder, Badges
 
@@ -67961,7 +68170,11 @@ return function(context)
 		context.controls["Field Interval"] = fieldIntervalSlider
 		fieldIntervalSlider.SetVisible(false)
 
-		Farming.AddSwitch("Autofarm", function(n)
+		context.controls.Autofarm = Farming.AddSwitch("Autofarm", function(n)
+			if n then
+				context.stopWaypoint()
+			end
+
 			if n and not context.state().stop and not context.threads:Get("Autofarm") then
 				context.threads:Add("Autofarm", context.autofarmLoop)
 			elseif not n and context.threads:Get("Autofarm") then
@@ -68633,7 +68846,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[132] = function()
+__ratlas_modules[134] = function()
 return function(context)
 	do
 		local combat = context.controls.combat
@@ -68822,7 +69035,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[133] = function()
+__ratlas_modules[135] = function()
 return function(context)
 	do
 		local quests = context.controls.quests
@@ -68985,7 +69198,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[134] = function()
+__ratlas_modules[136] = function()
 return function(context)
 	do
 		local planters = context.controls.planters
@@ -69412,7 +69625,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[135] = function()
+__ratlas_modules[137] = function()
 return function(context)
 	local toys = context.controls.toys
 
@@ -70280,7 +70493,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[136] = function()
+__ratlas_modules[138] = function()
 return function(context)
 	do
 		local rbcFolder = context.controls.rbc.AddFolder("Robo Bear Challenge")
@@ -70524,7 +70737,7 @@ more accurate dodging]],
 end
 
 end
-__ratlas_modules[137] = function()
+__ratlas_modules[139] = function()
 return function(context)
 	do
 		local webhook = context.controls.webhook
@@ -70808,7 +71021,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[138] = function()
+__ratlas_modules[140] = function()
 return function(context)
 	do
 		local config = context.controls.config
@@ -71089,7 +71302,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[139] = function()
+__ratlas_modules[141] = function()
 return function(context)
 	do
 		local debug_ = context.controls.debug
@@ -71879,6 +72092,66 @@ return function(context)
 end
 
 end
+__ratlas_modules[142] = function()
+return function(context)
+	local development = context.controls.dev.AddFolder("Development")
+	local waypoints = context.controls.dev.AddFolder("Waypoints", true)
+
+	development.AddSwitch("Draw Pathfinding Routes", function(enabled)
+		if not enabled then
+			context.drawRoute.Clear()
+		end
+	end, "dev", "drawpaths")
+
+	development.AddButton("Open Roblox Console", function()
+		context.StarterGui:SetCore("DevConsoleVisible", true)
+	end, 160)
+
+	development.AddButton("Rejoin Server", function()
+		context.TeleportService:TeleportCancel()
+		context.TeleportService:Teleport(game.PlaceId, context.localPlayer)
+	end, 160)
+
+	development.AddButton("Copy Pos", function()
+		setclipboard(tostring(context.getRootPart().Position))
+	end, 160)
+
+	development.AddHorizontalAlignment(8)
+	development.AddLabel("External Tools:")
+
+	development.AddButton("Open Mesh Editor", function()
+		local ok, source = pcall(function()
+			return game:HttpGet("http://localhost:5501/dist/mesh_editor.luau")
+		end)
+
+		if not ok then
+			context.ui().Notify("Mesh Editor", "Cannot reach localhost:5501")
+			return
+		end
+
+		loadstring(source)()
+	end, 160)
+
+	development.AddButton("Open Remote Spy", function()
+		loadstring(game:HttpGet("https://gitlab.com/upio/cobalt/-/releases/permalink/latest/downloads/Cobalt.luau"))()
+	end, 160)
+
+	development.AddButton("Open Dex", function()
+		loadstring(game:HttpGet("https://raw.githubusercontent.com/Vezise/2026/main/Vez/VexExplorer/VEXExplorer.lua"))()
+	end, 160)
+
+	for _, category in ipairs({ "Fields", "NPCs", "Shops", "Toys" }) do
+		waypoints.AddDropdown(category, context.waypoints.options(category), false, function(name)
+			context.waypoints.move(category, name)
+		end)
+	end
+
+	waypoints.AddButton("Stop", context.waypoints.stop, 160)
+	development.Toggle(true)
+	waypoints.Toggle(true, true)
+end
+
+end
 local executorIdentity = getthreadidentity and getthreadidentity()
 
 local function notifyRatlasError(message)
@@ -71960,14 +72233,15 @@ local function runRatlas(selectedConfigName, selectedConfig)
 		end
 
 		local cfg = __ratlas_require(1)()
+		local drawRoute = __ratlas_require(2)()
 
-		local farmPriorityNames = __ratlas_require(2)()
+		local farmPriorityNames = __ratlas_require(3)()
 
-		local getFarmPriorities = __ratlas_require(3)(function()
+		local getFarmPriorities = __ratlas_require(4)(function()
 			return cfg
 		end, farmPriorityNames)
 
-		local lobTypes = __ratlas_require(4)()
+		local lobTypes = __ratlas_require(5)()
 		local lobNames = {}
 		local lobByIcon = {}
 
@@ -71987,7 +72261,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 			beesmas = workspace.Toys:FindFirstChild("Beesmas Tree") ~= nil,
 			start = os.clock(),
 		}
-		local honeyStats = __ratlas_require(5)()
+		local honeyStats = __ratlas_require(6)()
 
 		local function getRootPart()
 			return localPlayer.Character:WaitForChild("HumanoidRootPart")
@@ -72025,14 +72299,14 @@ local function runRatlas(selectedConfigName, selectedConfig)
 			Dialog = localPlayer.PlayerGui.ScreenGui.NPC,
 		}
 
-		local planterInfo = __ratlas_require(6)()
+		local planterInfo = __ratlas_require(7)()
 
-		local discord = __ratlas_require(7)()
+		local discord = __ratlas_require(8)()
 
 		local toyUse = { time = {} }
 		local inventory = { time = {} }
 
-		local locations = __ratlas_require(8)()
+		local locations = __ratlas_require(9)()
 
 		httprequest = function(requestOptions, v25)
 			local ok, result = pcall(http_request, requestOptions)
@@ -72055,6 +72329,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 		end
 
 		stopMovement = function()
+			drawRoute.Clear()
 			local humanoid = getHumanoid()
 
 			if humanoid.health ~= 0 then
@@ -72073,7 +72348,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 		local threads = { list = {} }
 		local connections = { list = {} }
 
-		__ratlas_require(9)(gameApi, function()
+		__ratlas_require(10)(gameApi, function()
 			return secureCall
 		end, function(value)
 			secureCall = value
@@ -72084,7 +72359,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 
 		local mergeTable
 
-		mergeTable = __ratlas_require(10)
+		mergeTable = __ratlas_require(11)
 
 		local function saveConfig(cacheOnly)
 			if not cacheOnly then
@@ -72158,19 +72433,19 @@ local function runRatlas(selectedConfigName, selectedConfig)
 			return (position - (vector or target)).magnitude
 		end
 
-		local findMatch = __ratlas_require(11)
+		local findMatch = __ratlas_require(12)
 
-		local formatNumber = __ratlas_require(12)
+		local formatNumber = __ratlas_require(13)
 
-		local formatTime = __ratlas_require(13)
+		local formatTime = __ratlas_require(14)
 
-		local deepCopy = __ratlas_require(14)
+		local deepCopy = __ratlas_require(15)
 
-		local isPlanterItemConflict = __ratlas_require(15)
+		local isPlanterItemConflict = __ratlas_require(16)
 
-		local serializeTable = __ratlas_require(16)
+		local serializeTable = __ratlas_require(17)
 
-		__ratlas_require(17)(threads, connections)
+		__ratlas_require(18)(threads, connections)
 
 		local ui = {}
 		local uiParts = {}
@@ -72370,9 +72645,9 @@ local function runRatlas(selectedConfigName, selectedConfig)
 			local isDesktop = ScreenGui.AbsoluteSize.X >= 850 and ScreenGui.AbsoluteSize.Y >= 500
 
 			isDesktop = _G.desktop or isDesktop
-			__ratlas_require(18)(uiParts, uicolor, color_3, color_4, color_5)
+			__ratlas_require(19)(uiParts, uicolor, color_3, color_4, color_5)
 
-			__ratlas_require(19)({
+			__ratlas_require(20)({
 				cfg = live.cfg,
 				dragState = function()
 					return dragState
@@ -72410,7 +72685,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				uiParts = uiParts,
 			})
 
-			local ScrollingFrame = __ratlas_require(20)({
+			local ScrollingFrame = __ratlas_require(21)({
 				cfg = live.cfg,
 				dragState = function()
 					return dragState
@@ -72448,7 +72723,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				uiParts = uiParts,
 			})
 
-			ui.AddTab = __ratlas_require(21)({
+			ui.AddTab = __ratlas_require(22)({
 				uiParts = uiParts,
 				ScrollingFrame = ScrollingFrame,
 				isDesktop = isDesktop,
@@ -72501,7 +72776,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				end,
 			})
 
-			ui.FarmPrioritiesModal = __ratlas_require(27)({
+			ui.FarmPrioritiesModal = __ratlas_require(28)({
 				ScreenGui = ScreenGui,
 				uiParts = uiParts,
 				cfg = live.cfg,
@@ -72516,7 +72791,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				end,
 			})
 
-			ui.LobPrioritiesModal = __ratlas_require(28)({
+			ui.LobPrioritiesModal = __ratlas_require(29)({
 				ScreenGui = ScreenGui,
 				uiParts = uiParts,
 				cfg = live.cfg,
@@ -72531,7 +72806,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				end,
 			})
 
-			ui.Modal = __ratlas_require(29)({
+			ui.Modal = __ratlas_require(30)({
 				ScreenGui = ScreenGui,
 				uiParts = uiParts,
 				cfg = live.cfg,
@@ -72549,7 +72824,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				end,
 			})
 
-			ui.AmuletModal = __ratlas_require(30)({
+			ui.AmuletModal = __ratlas_require(31)({
 				ScreenGui = ScreenGui,
 				uiParts = uiParts,
 				cfg = live.cfg,
@@ -72567,7 +72842,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				end,
 			})
 
-			ui.Notify = __ratlas_require(31)({
+			ui.Notify = __ratlas_require(32)({
 				ScreenGui = ScreenGui,
 				logger = live.logger,
 				threads = threads,
@@ -72584,6 +72859,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				webhook = ui.AddTab("Webhook", "rbxassetid://10723426722", true),
 				config = ui.AddTab("Config", "rbxassetid://10734950309", true),
 				debug = ui.AddTab("Debug", "rbxassetid://10709782845", true),
+				dev = ui.AddTab("Dev", "rbxassetid://10709807111", true),
 			}
 
 			currentField = nil
@@ -72593,7 +72869,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 			availableFields = {}
 
 			setField, getFieldAt, isPathClear, randomFieldPosition, updateAvailableFields =
-				__ratlas_require(32)({
+				__ratlas_require(33)({
 					availableFields = function()
 						return availableFields
 					end,
@@ -72625,14 +72901,14 @@ local function runRatlas(selectedConfigName, selectedConfig)
 					getRootPart = getRootPart,
 				})
 
-			tracked = __ratlas_require(33)()
+			tracked = __ratlas_require(34)()
 
-			__ratlas_require(34)({
+			__ratlas_require(35)({
 				tracked = live.tracked,
 				connections = connections,
 			})
 
-			__ratlas_require(35)({
+			__ratlas_require(36)({
 				tracked = live.tracked,
 				threadCount = function()
 					return threadCount
@@ -72644,13 +72920,13 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				localPlayer = localPlayer,
 			})
 
-			__ratlas_require(36)({
+			__ratlas_require(37)({
 				tracked = live.tracked,
 				connections = connections,
 				getFieldAt = getFieldAt,
 			})
 
-			__ratlas_require(37)({
+			__ratlas_require(38)({
 				tracked = live.tracked,
 				connections = connections,
 			})
@@ -72765,7 +73041,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				end)
 			)
 
-			__ratlas_require(38)({
+			__ratlas_require(39)({
 				cfg = live.cfg,
 				state = live.state,
 				tracked = live.tracked,
@@ -72774,13 +73050,13 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				ReplicatedStorage = ReplicatedStorage,
 			})
 
-			watchBalloons, watchClouds, watchDupedTokens, watchStations = __ratlas_require(39)({
+			watchBalloons, watchClouds, watchDupedTokens, watchStations = __ratlas_require(40)({
 				cfg = live.cfg,
 				tracked = live.tracked,
 				connections = connections,
 			})
 
-			watchAlerts = __ratlas_require(40)({
+			watchAlerts = __ratlas_require(41)({
 				cache = live.cache,
 				cfg = live.cfg,
 				state = live.state,
@@ -72822,19 +73098,19 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				end
 			end
 
-			watchFlowers, watchBlooms = __ratlas_require(41)({
+			watchFlowers, watchBlooms = __ratlas_require(42)({
 				cfg = live.cfg,
 				tracked = live.tracked,
 				connections = connections,
 			})
 
-			watchNpcBees, watchRbcMobs = __ratlas_require(42)({
+			watchNpcBees, watchRbcMobs = __ratlas_require(43)({
 				cfg = live.cfg,
 				tracked = live.tracked,
 				connections = connections,
 			})
 
-			findMeteor = __ratlas_require(43)({
+			findMeteor = __ratlas_require(44)({
 				tracked = live.tracked,
 				currentField = live.currentField,
 				availableFields = function()
@@ -72862,7 +73138,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 			end
 		end
 
-		__ratlas_require(44)(input, function()
+		__ratlas_require(45)(input, function()
 			return secureCall
 		end, function()
 			return gameApi
@@ -72872,7 +73148,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 			return cfg
 		end, localPlayer, ScreenGui, RunService, UserInputService, waitForLanding, getHumanoid, gameGui)
 
-		__ratlas_require(45)(inventory, function()
+		__ratlas_require(46)(inventory, function()
 			return gameApi
 		end, function()
 			return secureCall
@@ -72889,13 +73165,13 @@ local function runRatlas(selectedConfigName, selectedConfig)
 
 		local mobCooldown
 
-		mobCooldown = __ratlas_require(46)(getTimer, setTimer, function()
+		mobCooldown = __ratlas_require(47)(getTimer, setTimer, function()
 			return gameApi
 		end, function()
 			return secureCall
 		end)
 
-		local planterTimeLeft = __ratlas_require(47)(function()
+		local planterTimeLeft = __ratlas_require(48)(function()
 			return cfg
 		end, planterInfo, isPlanterItemConflict)
 
@@ -72905,13 +73181,13 @@ local function runRatlas(selectedConfigName, selectedConfig)
 		local jumpLinks = nil
 		local handlers = {}
 
-		local findPath = __ratlas_require(48)(function()
+		local findPath = __ratlas_require(49)(function()
 			return pathNodes
 		end, function()
 			return pathLinks
 		end)
 
-		local walkTo = __ratlas_require(49)(getHumanoid, distanceTo, connections, RunService)
+		local walkTo = __ratlas_require(50)(getHumanoid, distanceTo, connections, RunService)
 
 		local useToyAt
 
@@ -72935,7 +73211,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 			end
 		end
 
-		local setCannonPaths, setJumpPaths = __ratlas_require(50)(function()
+		local setCannonPaths, setJumpPaths = __ratlas_require(51)(function()
 			return state
 		end, function()
 			return pathLinks
@@ -72955,8 +73231,9 @@ local function runRatlas(selectedConfigName, selectedConfig)
 		end
 
 		do
-			goTo, goToField = __ratlas_require(51)({
+			goTo, goToField = __ratlas_require(52)({
 				cfg = live.cfg,
+				drawRoute = drawRoute,
 				currentField = live.currentField,
 				currentFieldName = function()
 					return currentFieldName
@@ -72983,7 +73260,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				waitForLanding = waitForLanding,
 			})
 
-			local finishHandlers = __ratlas_require(52)({
+			local finishHandlers = __ratlas_require(53)({
 				cfg = live.cfg,
 				goTo = function()
 					return goTo
@@ -73003,19 +73280,19 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				walkTo = walkTo,
 			})
 
-			cannonLinks = __ratlas_require(53)()
+			cannonLinks = __ratlas_require(54)()
 
-			pathLinks = __ratlas_require(54)()
+			pathLinks = __ratlas_require(55)()
 
-			jumpLinks = __ratlas_require(55)()
+			jumpLinks = __ratlas_require(56)()
 
-			removelinks = __ratlas_require(56)()
+			removelinks = __ratlas_require(57)()
 
-			pathNodes = __ratlas_require(57)()
+			pathNodes = __ratlas_require(58)()
 
 			finishHandlers()
 
-			__ratlas_require(58)({
+			__ratlas_require(59)({
 				buffs = live.buffs,
 				state = live.state,
 				setBuffs = function(value)
@@ -73025,7 +73302,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				localPlayer = localPlayer,
 			})
 
-			pickBoostedField = __ratlas_require(59)({
+			pickBoostedField = __ratlas_require(60)({
 				buffs = live.buffs,
 				cache = live.cache,
 				cfg = live.cfg,
@@ -73042,7 +73319,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				setField = setField,
 			})
 
-			tokenFilter, watchLocalFX = __ratlas_require(60)({
+			tokenFilter, watchLocalFX = __ratlas_require(61)({
 				tracked = live.tracked,
 				cfg = live.cfg,
 				state = live.state,
@@ -73065,7 +73342,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				end,
 			})
 
-			memoryMatch = __ratlas_require(61)(function()
+			memoryMatch = __ratlas_require(62)(function()
 				return gameApi
 			end, function()
 				return logger
@@ -73073,7 +73350,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				return secureCall
 			end, RunService, gameGui)
 
-			handleAmuletPopup, autoStarAmulet, autoMoonAmulet = __ratlas_require(62)({
+			handleAmuletPopup, autoStarAmulet, autoMoonAmulet = __ratlas_require(63)({
 				cfg = live.cfg,
 				gameApi = live.gameApi,
 				logger = live.logger,
@@ -73092,7 +73369,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				localPlayer = localPlayer,
 			})
 
-			skipDialog, closePopups = __ratlas_require(63)({
+			skipDialog, closePopups = __ratlas_require(64)({
 				buffs = live.buffs,
 				secureCall = live.secureCall,
 				ReplicatedStorage = ReplicatedStorage,
@@ -73105,7 +73382,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				memoryMatch = memoryMatch,
 			})
 
-			claimHive = __ratlas_require(64)({
+			claimHive = __ratlas_require(65)({
 				cfg = live.cfg,
 				state = live.state,
 				RunService = RunService,
@@ -73114,7 +73391,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				localPlayer = localPlayer,
 			})
 
-			autoGiftedBasic, autoMutations, autoRoyalJelly = __ratlas_require(65)({
+			autoGiftedBasic, autoMutations, autoRoyalJelly = __ratlas_require(66)({
 				cfg = live.cfg,
 				state = live.state,
 				ui = function()
@@ -73132,7 +73409,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				locations = locations,
 			})
 
-			reportStatus = __ratlas_require(66)({
+			reportStatus = __ratlas_require(67)({
 				honeyStats = function()
 					return honeyStats
 				end,
@@ -73167,7 +73444,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 			})
 
 			do
-				local stickerPrinter = __ratlas_require(67)({
+				local stickerPrinter = __ratlas_require(68)({
 					cfg = live.cfg,
 					gameApi = live.gameApi,
 					ui = function()
@@ -73183,7 +73460,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 					input = input,
 				})
 
-				useToyTimed = __ratlas_require(68)({
+				useToyTimed = __ratlas_require(69)({
 					cfg = live.cfg,
 					gameApi = live.gameApi,
 					ui = function()
@@ -73200,7 +73477,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 					goTo = goTo,
 				})
 
-				local discardStickers = __ratlas_require(69)({
+				local discardStickers = __ratlas_require(70)({
 					cfg = live.cfg,
 					gameApi = live.gameApi,
 					ui = function()
@@ -73213,7 +73490,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				})
 
 				farmState = {}
-				__ratlas_require(70)(farmState, {
+				__ratlas_require(71)(farmState, {
 					cfg = live.cfg,
 					currentField = live.currentField,
 					currentFieldName = function()
@@ -73242,7 +73519,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 					walkTo = walkTo,
 				})
 
-				__ratlas_require(71)({
+				__ratlas_require(72)({
 					cfg = live.cfg,
 					currentField = live.currentField,
 					tracked = live.tracked,
@@ -73257,9 +73534,9 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				local touchedMarks = {}
 
 				local buffNames
-				tokenPriority, patterns, buffNames = __ratlas_require(72)()
+				tokenPriority, patterns, buffNames = __ratlas_require(73)()
 
-				local pickLob = __ratlas_require(73)(function()
+				local pickLob = __ratlas_require(74)(function()
 					return cfg
 				end, function()
 					return tracked
@@ -73267,7 +73544,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 					return currentField
 				end, getHumanoid, getFieldAt, isPathClear, distanceTo, lobByIcon)
 
-				local pickBaseTarget = __ratlas_require(74)({
+				local pickBaseTarget = __ratlas_require(75)({
 					cfg = live.cfg,
 					tracked = live.tracked,
 					state = live.state,
@@ -73294,7 +73571,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 					pickLob = pickLob,
 				})
 
-				pickTarget = __ratlas_require(90)({
+				pickTarget = __ratlas_require(91)({
 					cfg = live.cfg,
 					state = live.state,
 					tracked = live.tracked,
@@ -73309,7 +73586,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 					tokenPriority = tokenPriority,
 				})
 
-				collectObject, collectTarget = __ratlas_require(91)({
+				collectObject, collectTarget = __ratlas_require(92)({
 					buffs = live.buffs,
 					cfg = live.cfg,
 					collectObject = function()
@@ -73338,7 +73615,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 					touchedMarks = touchedMarks,
 				})
 
-				farmStep, walkPattern, farmFor = __ratlas_require(93)({
+				farmStep, walkPattern, farmFor = __ratlas_require(94)({
 					cfg = live.cfg,
 					collectTarget = function()
 						return collectTarget
@@ -73368,7 +73645,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 					walkTo = walkTo,
 				})
 
-				setFacing = __ratlas_require(94)({
+				setFacing = __ratlas_require(95)({
 					buffs = live.buffs,
 					cfg = live.cfg,
 					position = function()
@@ -73386,7 +73663,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 					threads = threads,
 				})
 
-				equipAccessory, equipCollector = __ratlas_require(95)({
+				equipAccessory, equipCollector = __ratlas_require(96)({
 					gameApi = live.gameApi,
 					logger = live.logger,
 					handlers = function()
@@ -73400,7 +73677,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 					localPlayer = localPlayer,
 				})
 
-				getAggroMobs = __ratlas_require(96)({
+				getAggroMobs = __ratlas_require(97)({
 					tracked = live.tracked,
 					position = function()
 						return position
@@ -73417,7 +73694,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 
 				local harvestPlanter, plantMonthly, pickPlanterField
 				findPlanter, harvestPlanter, plantMonthly, pickPlanterField =
-					__ratlas_require(97)({
+					__ratlas_require(98)({
 						availableFields = function()
 							return availableFields
 						end,
@@ -73445,7 +73722,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 						walkTo = walkTo,
 					})
 
-				planterRewards = __ratlas_require(98)({
+				planterRewards = __ratlas_require(99)({
 					cfg = live.cfg,
 					tracked = live.tracked,
 					inventory = live.inventory,
@@ -73469,7 +73746,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 					saveConfig = saveConfig,
 				})
 
-				useItems = __ratlas_require(99)({
+				useItems = __ratlas_require(100)({
 					buffs = live.buffs,
 					cache = live.cache,
 					cfg = live.cfg,
@@ -73479,7 +73756,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 					saveConfig = saveConfig,
 				})
 
-				doAntChallenge = __ratlas_require(100)({
+				doAntChallenge = __ratlas_require(101)({
 					buffs = live.buffs,
 					cfg = live.cfg,
 					gameApi = live.gameApi,
@@ -73519,7 +73796,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 					useItems = useItems,
 				})
 
-				windShrine = __ratlas_require(101)({
+				windShrine = __ratlas_require(102)({
 					cfg = live.cfg,
 					gameApi = live.gameApi,
 					inventory = live.inventory,
@@ -73532,7 +73809,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 					setTimer = setTimer,
 				})
 
-				useBlender = __ratlas_require(102)({
+				useBlender = __ratlas_require(103)({
 					cfg = live.cfg,
 					gameApi = live.gameApi,
 					inventory = live.inventory,
@@ -73691,13 +73968,13 @@ local function runRatlas(selectedConfigName, selectedConfig)
 					stickerPrinter = stickerPrinter,
 				}
 
-				__ratlas_require(103)(toyContext)
-				useDispensers = __ratlas_require(104)(toyContext)
+				__ratlas_require(104)(toyContext)
+				useDispensers = __ratlas_require(105)(toyContext)
 			end
 
 			do
 				local instantConvert, getHiveBalloon
-				instantConvert, bagPercent, getHiveBalloon = __ratlas_require(105)({
+				instantConvert, bagPercent, getHiveBalloon = __ratlas_require(106)({
 					cache = live.cache,
 					cfg = live.cfg,
 					currentField = live.currentField,
@@ -73714,7 +73991,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 					localPlayer = localPlayer,
 				})
 
-				shouldConvert, convertHoney = __ratlas_require(106)({
+				shouldConvert, convertHoney = __ratlas_require(107)({
 					cfg = live.cfg,
 					cache = live.cache,
 					buffs = live.buffs,
@@ -73746,7 +74023,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				})
 			end
 
-			farmFireflies = __ratlas_require(107)({
+			farmFireflies = __ratlas_require(108)({
 				availableFields = function()
 					return availableFields
 				end,
@@ -73772,7 +74049,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 			})
 		end
 
-		local findPuffshroom, farmPuffshroom = __ratlas_require(108)({
+		local findPuffshroom, farmPuffshroom = __ratlas_require(109)({
 			cfg = live.cfg,
 			tracked = live.tracked,
 			buffs = live.buffs,
@@ -73799,7 +74076,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 			farmFor = farmFor,
 		})
 
-		local destroyTotems = __ratlas_require(109)({
+		local destroyTotems = __ratlas_require(110)({
 			cfg = live.cfg,
 			tracked = live.tracked,
 			RunService = RunService,
@@ -73822,7 +74099,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 		local autofarmLoop
 
 		do
-			local findSprout, farmSprouts = __ratlas_require(110)({
+			local findSprout, farmSprouts = __ratlas_require(111)({
 				cfg = live.cfg,
 				inventory = live.inventory,
 				logger = live.logger,
@@ -73849,7 +74126,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 
 			local killCommando
 
-			killCommando = __ratlas_require(111)({
+			killCommando = __ratlas_require(112)({
 				cfg = live.cfg,
 				logger = live.logger,
 				monsterSpawners = live.monsterSpawners,
@@ -73887,7 +74164,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				useItems = useItems,
 			})
 
-			local killMondo = __ratlas_require(112)({
+			local killMondo = __ratlas_require(113)({
 				cfg = live.cfg,
 				currentField = live.currentField,
 				logger = live.logger,
@@ -73914,7 +74191,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				useItems = useItems,
 			})
 
-			local killStumpSnail = __ratlas_require(113)({
+			local killStumpSnail = __ratlas_require(114)({
 				cfg = live.cfg,
 				monsterSpawners = live.monsterSpawners,
 				state = live.state,
@@ -73935,13 +74212,13 @@ local function runRatlas(selectedConfigName, selectedConfig)
 			local runCombatTasks, runMobTasks, runAutoQuest
 
 			do
-				local hasWindyBeeOrCloud = __ratlas_require(114)({
+				local hasWindyBeeOrCloud = __ratlas_require(115)({
 					cfg = live.cfg,
 					tracked = live.tracked,
 					getFieldAt = getFieldAt,
 				})
 
-				runCombatTasks = __ratlas_require(115)({
+				runCombatTasks = __ratlas_require(116)({
 					cfg = live.cfg,
 					tracked = live.tracked,
 					toyUse = function()
@@ -73989,7 +74266,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 					tokenPriority = tokenPriority,
 				})
 
-				local fightFieldMobs = __ratlas_require(116)({
+				local fightFieldMobs = __ratlas_require(117)({
 					availableFields = function()
 						return availableFields
 					end,
@@ -74012,17 +74289,17 @@ local function runRatlas(selectedConfigName, selectedConfig)
 					walkTo = walkTo,
 				})
 
-				runMobTasks = __ratlas_require(117)(function()
+				runMobTasks = __ratlas_require(118)(function()
 					return cfg
 				end, function()
 					return state
 				end, findPuffshroom, findSprout, fightFieldMobs)
 
-				questData = __ratlas_require(118)(function()
+				questData = __ratlas_require(119)(function()
 					return logger
 				end)
 
-				local claimNpcQuest = __ratlas_require(119)({
+				local claimNpcQuest = __ratlas_require(120)({
 					cfg = live.cfg,
 					gameApi = live.gameApi,
 					logger = live.logger,
@@ -74038,7 +74315,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 					skipDialog = skipDialog,
 				})
 
-				runAutoQuest = __ratlas_require(120)({
+				runAutoQuest = __ratlas_require(121)({
 					questData = function()
 						return questData
 					end,
@@ -74092,7 +74369,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				})
 			end
 
-			local rbc = __ratlas_require(121)({
+			local rbc = __ratlas_require(122)({
 				cfg = live.cfg,
 				currentField = live.currentField,
 				logger = live.logger,
@@ -74122,7 +74399,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 
 			local rbcAmuletCheck
 
-			rbcAmuletCheck = __ratlas_require(122)({
+			rbcAmuletCheck = __ratlas_require(123)({
 				cfg = live.cfg,
 				inventory = live.inventory,
 				toyUse = function()
@@ -74181,7 +74458,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				skipDialog = skipDialog,
 			})
 
-			local doRoboParty = __ratlas_require(123)({
+			local doRoboParty = __ratlas_require(124)({
 				availableFields = function()
 					return availableFields
 				end,
@@ -74205,7 +74482,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				useItems = useItems,
 			})
 
-			remoteData = __ratlas_require(124)({
+			remoteData = __ratlas_require(125)({
 				cfg = live.cfg,
 				gameApi = live.gameApi,
 				handlers = function()
@@ -74240,7 +74517,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				useBlender = useBlender,
 			})
 
-			local runFarmTasks = __ratlas_require(128)({
+			local runFarmTasks = __ratlas_require(129)({
 				cfg = live.cfg,
 				state = live.state,
 				tracked = live.tracked,
@@ -74339,6 +74616,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 		end
 
 		ScreenGui.Destroying:Connect(function()
+			drawRoute.Clear()
 			local character = localPlayer.Character
 			if character and character:FindFirstChild("Humanoid") and character:FindFirstChild("HumanoidRootPart") then
 				stopMovement()
@@ -74470,7 +74748,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 			end
 		end)
 
-		__ratlas_require(129)(
+		__ratlas_require(130)(
 			controls,
 			threads,
 			localPlayer,
@@ -74494,7 +74772,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 
 		logger.log("Started")
 
-		__ratlas_require(130)({
+		__ratlas_require(131)({
 			cfg = live.cfg,
 			state = live.state,
 			ui = function()
@@ -74602,7 +74880,16 @@ local function runRatlas(selectedConfigName, selectedConfig)
 						return
 					end
 					updateAvailableFields()
-					__ratlas_require(131)({
+					local waypoints = __ratlas_require(132)({
+						controls = controls,
+						threads = threads,
+						state = live.state,
+						logger = live.logger,
+						goTo = goTo,
+						stopMovement = stopMovement,
+					})
+
+					__ratlas_require(133)({
 						cfg = live.cfg,
 						state = live.state,
 						tracked = live.tracked,
@@ -74622,6 +74909,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 						saveConfig = saveConfig,
 						setFacing = setFacing,
 						stopMovement = stopMovement,
+						stopWaypoint = waypoints.stop,
 						threads = threads,
 						tokenPriority = tokenPriority,
 						watchBalloons = watchBalloons,
@@ -74635,7 +74923,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 						watchStations = watchStations,
 					})
 
-					__ratlas_require(132)({
+					__ratlas_require(134)({
 						controls = controls,
 						threads = threads,
 						mobCooldown = mobCooldown,
@@ -74647,7 +74935,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 						monsterSpawners = live.monsterSpawners,
 					})
 
-					__ratlas_require(133)({
+					__ratlas_require(135)({
 						controls = controls,
 						state = live.state,
 						watchFlowers = watchFlowers,
@@ -74655,7 +74943,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 						watchAlerts = watchAlerts,
 					})
 
-					__ratlas_require(134)({
+					__ratlas_require(136)({
 						controls = controls,
 						cfg = live.cfg,
 						tracked = live.tracked,
@@ -74666,7 +74954,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 						planterTimeLeft = planterTimeLeft,
 					})
 
-					__ratlas_require(135)({
+					__ratlas_require(137)({
 						cfg = live.cfg,
 						state = live.state,
 						tracked = live.tracked,
@@ -74704,7 +74992,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 						watchAlerts = watchAlerts,
 					})
 
-					__ratlas_require(136)({
+					__ratlas_require(138)({
 						cfg = live.cfg,
 						state = live.state,
 						ui = function()
@@ -74715,7 +75003,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 						watchLocalFX = watchLocalFX,
 					})
 
-					__ratlas_require(137)({
+					__ratlas_require(139)({
 						cfg = live.cfg,
 						inventory = live.inventory,
 						state = live.state,
@@ -74736,7 +75024,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 						end,
 					})
 
-					__ratlas_require(138)({
+					__ratlas_require(140)({
 						cfg = live.cfg,
 						state = live.state,
 						ui = function()
@@ -74758,7 +75046,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 						getUrl = getUrl,
 					})
 
-					__ratlas_require(139)({
+					__ratlas_require(141)({
 						cfg = live.cfg,
 						state = live.state,
 						tracked = live.tracked,
@@ -74787,6 +75075,19 @@ local function runRatlas(selectedConfigName, selectedConfig)
 							threadCount += 1
 							return threadCount
 						end,
+					})
+
+					__ratlas_require(142)({
+						controls = controls,
+						drawRoute = drawRoute,
+						StarterGui = getService("StarterGui"),
+						TeleportService = TeleportService,
+						localPlayer = localPlayer,
+						getRootPart = getRootPart,
+						ui = function()
+							return ui
+						end,
+						waypoints = waypoints,
 					})
 
 					return true
