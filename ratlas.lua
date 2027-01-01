@@ -1808,6 +1808,466 @@ end
 end
 __ratlas_modules[19] = function()
 return function(context)
+	do
+		local TextService = context.getService("TextService")
+
+		if context.ScreenGui:FindFirstChild("Console") then
+			context.ScreenGui.Console:Destroy()
+		end
+
+		context.logger().visible = false
+		local Frame8 = Instance.new("Frame")
+		Frame8.Name = "Console"
+		Frame8.Active = true
+		Frame8.BackgroundColor3 = context.color_
+		Frame8.BackgroundTransparency = 0.05
+		Frame8.BorderSizePixel = 0
+		Frame8.ClipsDescendants = true
+		Frame8.Position = UDim2.new(0, context.isDesktop and 775 or 475, 0, 100)
+		Frame8.Size = UDim2.new(0, context.vector24().X, 0, context.vector24().Y)
+		Frame8.Visible = false
+		Frame8.Parent = context.ScreenGui
+		local ScrollingFrame = Instance.new("ScrollingFrame")
+		ScrollingFrame.AutomaticCanvasSize = Enum.AutomaticSize.XY
+		ScrollingFrame.BackgroundTransparency = 1
+		ScrollingFrame.BorderSizePixel = 0
+		ScrollingFrame.CanvasSize = UDim2.new()
+		ScrollingFrame.ElasticBehavior = Enum.ElasticBehavior.Never
+		ScrollingFrame.ScrollBarThickness = 6
+		ScrollingFrame.ScrollingDirection = Enum.ScrollingDirection.XY
+		ScrollingFrame.Position = UDim2.new(0, 5, 0, 30)
+		ScrollingFrame.Size = UDim2.new(1, -10, 1, -35)
+		ScrollingFrame.Parent = Frame8
+		local UIListLayout3 = Instance.new("UIListLayout")
+		UIListLayout3.SortOrder = Enum.SortOrder.LayoutOrder
+		UIListLayout3.Padding = UDim.new(0, 4)
+		UIListLayout3.Parent = ScrollingFrame
+		local Frame9 = Instance.new("Frame")
+		Frame9.Name = "Resize"
+		Frame9.BackgroundTransparency = 1
+		Frame9.BorderSizePixel = 0
+		Frame9.Position = UDim2.new(1, -20, 1, -20)
+		Frame9.Size = UDim2.new(0, 20, 0, 20)
+		Frame9.Parent = Frame8
+		local UICorner5 = Instance.new("UICorner")
+		UICorner5.CornerRadius = UDim.new(0, 5)
+		UICorner5.Parent = Frame8
+
+		Frame9.InputBegan:Connect(function(n)
+			if n.UserInputType == Enum.UserInputType.MouseButton1 or n.UserInputType == Enum.UserInputType.Touch then
+				if not context.dragState() then
+					context.setDragState({})
+				end
+
+				context.dragState()[Frame8] = "resize2"
+			end
+		end)
+
+		local clone = context.uiParts.bar:Clone()
+		local indicator = clone.Indicator
+		clone.Title.Text = "Ratlas Console"
+		clone.Parent = Frame8
+
+		clone.InputBegan:Connect(function(n)
+			if n.UserInputType == Enum.UserInputType.MouseButton1 or n.UserInputType == Enum.UserInputType.Touch then
+				if not context.dragState() then
+					context.setDragState({})
+				end
+
+				context.dragState()[Frame8] = { n.Position, Frame8.Position }
+			end
+		end)
+
+		indicator.MouseButton1Click:Connect(function()
+			context.setVisible(not context.visible())
+			clone.Frame.Visible = context.visible()
+			context.TweenService
+				:Create(Frame8, TweenInfo.new(0.1, Enum.EasingStyle.Linear, Enum.EasingDirection.In), {
+					Size = context.visible() and UDim2.new(0, context.vector24().X, 0, context.vector24().Y)
+						or UDim2.new(0, context.vector24().X, 0, 25),
+				})
+				:Play()
+			context.TweenService
+				:Create(
+					indicator,
+					TweenInfo.new(0.1, Enum.EasingStyle.Linear, Enum.EasingDirection.In),
+					{ Rotation = context.visible() and 90 or 180 }
+				)
+				:Play()
+		end)
+
+		context.logger().toggle = function(visible2)
+			context.logger().visible = visible2
+			Frame8.Visible = visible2
+		end
+
+		context.logger().size = function()
+			return Frame8.AbsoluteSize, Frame8.AbsolutePosition
+		end
+
+		local now = os.clock()
+		local pendingLogs = {}
+		local consoleLines = {}
+		local consoleLabels = {}
+
+		context.logger().print = function(level, textColor3, ...)
+			local args = { ... }
+			local message
+
+			if level ~= "Table" then
+				for i = 1, #args do
+					args[i] = tostring(args[i])
+				end
+
+				message = table.concat(args, " ")
+			else
+				local formattedArgs = table.create(#args)
+
+				for i = 1, #args do
+					local argValue = args[i]
+
+					if type(argValue) ~= "table" then
+						argValue = { argValue }
+					end
+
+					formattedArgs[i] = context.serializeTable(argValue)
+				end
+
+				message = table.concat(formattedArgs, "\n")
+			end
+
+			local prefix = "[" .. os.date("%X") .. "] [" .. level .. "] "
+			local atBottom = ScrollingFrame.CanvasPosition.Y
+				>= ScrollingFrame.AbsoluteCanvasSize.Y - ScrollingFrame.AbsoluteWindowSize.Y - 5
+
+			for match in string.gmatch(message, "([^\n]+)") do
+				local text = prefix .. match
+				local textSize = TextService:GetTextSize(text, 14, Enum.Font.Ubuntu, Vector2.new(math.huge, 0))
+				prefix = ""
+				local TextLabel3 = Instance.new("TextLabel")
+				TextLabel3.BackgroundTransparency = 1
+				TextLabel3.Font = Enum.Font.Ubuntu
+				TextLabel3.Text = text
+				TextLabel3.TextSize = 14
+				TextLabel3.TextColor3 = textColor3
+				TextLabel3.TextXAlignment = Enum.TextXAlignment.Left
+				TextLabel3.Size = UDim2.new(0, textSize.X, 0, 15)
+				TextLabel3.Parent = ScrollingFrame
+				table.insert(consoleLabels, TextLabel3)
+
+				if
+					not context.state().disconnect
+					and not (not context.cfg().webhook.dashboard or context.cfg().webhook.key == "")
+				then
+					local insert = table.insert
+					local v77 = pendingLogs
+					local logEntry = {}
+					local timestamp = DateTime.now()
+
+					do
+						local values = table.pack(match, level, timestamp:ToIsoDate())
+						table.move(values, 1, values.n, 1, logEntry)
+					end
+
+					insert(v77, logEntry)
+
+					if not now or os.clock() - now >= 40 then
+						local batch = table.clone(pendingLogs)
+						table.clear(pendingLogs)
+						now = os.clock()
+						local payloadLogs = {}
+
+						for _, batchEntry in ipairs(batch) do
+							table.insert(payloadLogs, {
+								timestamp = batchEntry[3],
+								log_level = batchEntry[2] == "Warn" and "warning"
+									or batchEntry[2] == "Error" and "error"
+									or "info",
+								content = batchEntry[1],
+							})
+						end
+
+						context.setThreadCount(context.threadCount() + 1)
+
+						context.threads:Add(context.threadCount(), function()
+							httprequest({
+								Headers = {
+									["Content-Type"] = "application/json",
+									["X-API-Key"] = context.cfg().webhook.key,
+								},
+								Method = "POST",
+								Url = "https://api.gumtune.net/logs/batch_new",
+								Body = context.HttpService:JSONEncode({
+									roblox_account_id = tostring(context.localPlayer.UserId),
+									logs = payloadLogs,
+								}),
+							}, "Failed to send logs to dashboard:")
+						end)
+					end
+				end
+
+				if #consoleLabels > 30 then
+					local oldestLabel = table.remove(consoleLabels, 1)
+
+					if
+						not context.state().disconnect
+						and not (
+							not context.cfg().webhook.enabled
+							or not context.cfg().webhook.console
+							or context.cfg().webhook.url == ""
+						)
+					then
+						table.insert(consoleLines, oldestLabel.Text)
+
+						if #consoleLines >= 20 then
+							local linesCopy = table.clone(consoleLines)
+							table.clear(consoleLines)
+							context.setThreadCount(context.threadCount() + 1)
+
+							context.threads:Add(context.threadCount(), function()
+								context.discord.Send(
+									"Ratlas Console",
+									"```" .. table.concat(linesCopy, "\n") .. "```",
+									true
+								)
+							end)
+						end
+					end
+
+					oldestLabel:Destroy()
+				end
+			end
+
+			if atBottom then
+				ScrollingFrame.CanvasPosition = Vector2.new(0, ScrollingFrame.AbsoluteCanvasSize.Y)
+			end
+		end
+	end
+
+	context.logger().log = function(...)
+		context.logger().print("Info", Color3.fromRGB(255, 255, 255), ...)
+	end
+
+	context.logger().debug = function(...)
+		context.logger().print("Debug", Color3.fromRGB(255, 255, 255), ...)
+	end
+
+	context.logger().warn = function(...)
+		context.logger().print("Warn", Color3.fromRGB(255, 230, 30), ...)
+	end
+
+	context.logger().error = function(...)
+		context.logger().print("Error", Color3.fromRGB(255, 0, 0), ...)
+	end
+
+	context.logger().table = function(...)
+		context.logger().print("Table", Color3.fromRGB(255, 255, 255), ...)
+	end
+end
+
+end
+__ratlas_modules[20] = function()
+return function(context)
+	do
+		local ImageButton2 = Instance.new("ImageButton")
+		ImageButton2.Name = "Button"
+		ImageButton2.BackgroundTransparency = 1
+		ImageButton2.Image = "rbxasset://textures/ui/TopBar/iconBase.png"
+		ImageButton2.Position = UDim2.new(0.5, -22, 0, 12)
+		ImageButton2.Size = UDim2.new(0, 44, 0, 44)
+		ImageButton2.Parent = context.ScreenGui
+		ImageButton2.Visible = false
+		local UICorner5 = Instance.new("UICorner")
+		UICorner5.Name = "UICorner"
+		UICorner5.CornerRadius = UDim.new(0, 6)
+		UICorner5.Parent = ImageButton2
+		local ImageLabel4 = Instance.new("ImageLabel")
+		ImageLabel4.Name = "Image"
+		ImageLabel4.BackgroundTransparency = 1
+		ImageLabel4.Image = "rbxassetid://120901539385431"
+		ImageLabel4.Position = UDim2.new(0, 8, 0, 8)
+		ImageLabel4.Size = UDim2.new(0, 28, 0, 28)
+		ImageLabel4.Parent = ImageButton2
+
+		ImageButton2.InputBegan:Connect(function(n)
+			if n.UserInputType == Enum.UserInputType.MouseButton1 or n.UserInputType == Enum.UserInputType.Touch then
+				if not context.dragState() then
+					context.setDragState({})
+				end
+
+				context.dragState()[ImageButton2] = { n.Position, ImageButton2.Position }
+			end
+		end)
+
+		ImageButton2.MouseButton1Click:Connect(function()
+			context.state().mobiletoggle = context.mobileToggleButton().Visible
+			context.mobileToggleButton().Visible = not context.mobileToggleButton().Visible
+
+			if context.cfg().misc.console then
+				context.logger().toggle(context.mobileToggleButton().Visible)
+			end
+		end)
+	end
+
+	local UICorner5 = Instance.new("UICorner")
+	UICorner5.CornerRadius = UDim.new(0, 5)
+	UICorner5.Parent = context.ImageLabel
+
+	do
+		local clone = context.uiParts.bar:Clone()
+		local indicator = clone.Indicator
+		clone.Title.Text = context.title
+		clone.Parent = context.ImageLabel
+
+		clone.InputBegan:Connect(function(n)
+			if n.UserInputType == Enum.UserInputType.MouseButton1 or n.UserInputType == Enum.UserInputType.Touch then
+				if not context.dragState() then
+					context.setDragState({})
+				end
+
+				context.dragState()[context.ImageLabel] = { n.Position, context.ImageLabel.Position }
+			end
+		end)
+
+		indicator.MouseButton1Click:Connect(function()
+			context.setVisible(not context.visible())
+			clone.Frame.Visible = context.visible()
+			context.TweenService
+				:Create(context.ImageLabel, TweenInfo.new(0.1, Enum.EasingStyle.Linear, Enum.EasingDirection.In), {
+					Size = context.visible() and UDim2.new(0, context.vector22().X, 0, context.vector22().Y)
+						or UDim2.new(0, context.vector22().X, 0, 25),
+				})
+				:Play()
+			context.TweenService
+				:Create(
+					indicator,
+					TweenInfo.new(0.1, Enum.EasingStyle.Linear, Enum.EasingDirection.In),
+					{ Rotation = context.visible() and 90 or 180 }
+				)
+				:Play()
+		end)
+	end
+
+	local Frame8 = Instance.new("Frame")
+	Frame8.Name = "TabButtons"
+	Frame8.BackgroundColor3 = context.color_2
+	Frame8.BackgroundTransparency = 1
+	Frame8.BorderSizePixel = 0
+	Frame8.Position = UDim2.new(0, 0, 0, 25)
+	Frame8.Size = UDim2.new(0, 90, 1, -25)
+	Frame8.Parent = context.ImageLabel
+	local ScrollingFrame = Instance.new("ScrollingFrame")
+	ScrollingFrame.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	ScrollingFrame.BackgroundTransparency = 1
+	ScrollingFrame.BorderSizePixel = 0
+	ScrollingFrame.CanvasSize = UDim2.new()
+	ScrollingFrame.ScrollBarThickness = 0
+	ScrollingFrame.ScrollingDirection = Enum.ScrollingDirection.Y
+	ScrollingFrame.Position = UDim2.new(0, 5, 0, 5)
+	ScrollingFrame.Size = UDim2.new(1, 0, 1, 0)
+	ScrollingFrame.Parent = Frame8
+	local UIPadding2 = Instance.new("UIPadding")
+	UIPadding2.PaddingRight = UDim.new(0, 10)
+	UIPadding2.PaddingBottom = UDim.new(0, 10)
+	UIPadding2.Parent = ScrollingFrame
+	local UIListLayout3 = Instance.new("UIListLayout")
+	UIListLayout3.SortOrder = Enum.SortOrder.LayoutOrder
+	UIListLayout3.Padding = UDim.new(0, 4)
+	UIListLayout3.Parent = ScrollingFrame
+
+	if context.isDesktop then
+		Frame8.BackgroundTransparency = 0
+		context.ImageLabel.Size = UDim2.new(0, 750, 0, 400)
+		context.setVector2(Vector2.new(750, 400))
+		context.setVector22(Vector2.new(750, 400))
+		local UICorner6 = Instance.new("UICorner")
+		UICorner6.CornerRadius = UDim.new(0, 5)
+		UICorner6.Parent = Frame8
+	end
+
+	local Frame9 = Instance.new("Frame")
+	Frame9.Name = "Resize"
+	Frame9.BackgroundTransparency = 1
+	Frame9.BorderSizePixel = 0
+	Frame9.Position = UDim2.new(1, -20, 1, -20)
+	Frame9.Size = UDim2.new(0, 20, 0, 20)
+	Frame9.Parent = context.ImageLabel
+	Frame9.ZIndex = 2
+
+	Frame9.InputBegan:Connect(function(n)
+		if n.UserInputType == Enum.UserInputType.MouseButton1 or n.UserInputType == Enum.UserInputType.Touch then
+			if not context.dragState() then
+				context.setDragState({})
+			end
+
+			context.dragState()[context.ImageLabel] = "resize"
+		end
+	end)
+
+	local Frame10 = Instance.new("Frame")
+	Frame10.Name = "SearchBox"
+	Frame10.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	Frame10.BackgroundTransparency = 0.96
+	Frame10.BorderSizePixel = 0
+	Frame10.Size = UDim2.new(1, 0, 0, 23)
+	Frame10.Parent = ScrollingFrame
+	local Frame11 = Instance.new("Frame")
+	Frame11.Name = "Divider"
+	Frame11.BackgroundColor3 = Color3.fromRGB(56, 56, 56)
+	Frame11.BorderSizePixel = 0
+	Frame11.Position = UDim2.new(0, 0, 0, 28)
+	Frame11.Size = UDim2.new(1, 0, 0, 2)
+	Frame11.Parent = ScrollingFrame
+	local UICorner6 = Instance.new("UICorner")
+	UICorner6.CornerRadius = UDim.new(0, 4)
+	UICorner6.Parent = Frame10
+	local TextBox = Instance.new("TextBox")
+	TextBox.BackgroundTransparency = 1
+	TextBox.Font = Enum.Font.GothamBold
+	TextBox.PlaceholderText = "Search"
+	TextBox.PlaceholderColor3 = Color3.fromRGB(237, 237, 237)
+	TextBox.Text = ""
+	TextBox.TextColor3 = Color3.fromRGB(237, 237, 237)
+	TextBox.TextSize = 11.5
+	TextBox.Position = UDim2.new(0, 0, 0, 0)
+	TextBox.Size = UDim2.new(1, 0, 0, 23)
+	TextBox.Parent = Frame10
+	local ImageLabel4 = Instance.new("ImageLabel")
+	ImageLabel4.Name = "SearchIcon"
+	ImageLabel4.BackgroundTransparency = 1
+	ImageLabel4.Image = "rbxassetid://10734943674"
+	ImageLabel4.Position = UDim2.new(0, 5, 0, 5)
+	ImageLabel4.Size = UDim2.new(0, 12, 0, 12)
+	ImageLabel4.Parent = Frame10
+
+	TextBox.Changed:Connect(function()
+		if #TextBox.Text > 0 and TextBox.Text ~= "Search" then
+			for _, child in ipairs(ScrollingFrame:GetChildren()) do
+				if child.Name == "TextButton" then
+					child.Visible = string.find(string.lower(child.Text), string.lower(TextBox.Text), 1, true) ~= nil
+				end
+			end
+
+			for _, fieldClone in pairs(context.fieldClones) do
+				if string.find(string.lower(fieldClone[1]), string.lower(TextBox.Text), 1, true) then
+					fieldClone[2].Visible = true
+				end
+			end
+		else
+			for _, child in ipairs(ScrollingFrame:GetChildren()) do
+				if child.Name == "TextButton" then
+					child.Visible = true
+				end
+			end
+		end
+	end)
+
+	return ScrollingFrame
+end
+
+end
+__ratlas_modules[21] = function()
+return function(context)
 	return function(tabName, image, twoColumn, v71)
 		local clone = context.uiParts.tabbutton:Clone()
 		clone.Text = "        " .. tabName
@@ -1944,7 +2404,7 @@ return function(context)
 				return context.nextThreadId()
 			end
 
-			__ratlas_require(20)(
+			__ratlas_require(22)(
 				folderApi,
 				context.uiParts,
 				box,
@@ -1956,15 +2416,15 @@ return function(context)
 				context.TweenService
 			)
 
-			__ratlas_require(21)(folderApi, context.uiParts, box, context.fieldClones, clone, function()
+			__ratlas_require(23)(folderApi, context.uiParts, box, context.fieldClones, clone, function()
 				return context.cfg()
 			end, function()
 				return context.ui()
 			end, context.saveConfig, context.localPlayer)
 
-			__ratlas_require(22)(folderApi, context.uiParts, box, context.fieldClones, clone)
+			__ratlas_require(24)(folderApi, context.uiParts, box, context.fieldClones, clone)
 
-			__ratlas_require(23)(
+			__ratlas_require(25)(
 				folderApi,
 				context.uiParts,
 				box,
@@ -1998,7 +2458,7 @@ return function(context)
 				context.getDragState()[callback] = "slider"
 			end
 
-			__ratlas_require(24)(
+			__ratlas_require(26)(
 				folderApi,
 				context.uiParts,
 				box,
@@ -2330,7 +2790,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[20] = function()
+__ratlas_modules[22] = function()
 return function(folderApi, uiParts, box, fieldClones, clone, threads, nextThreadId, localPlayer, TweenService)
 	folderApi.AddHorizontalAlignment = function(n)
 		local H = uiParts.ha:Clone()
@@ -2404,7 +2864,7 @@ return function(folderApi, uiParts, box, fieldClones, clone, threads, nextThread
 end
 
 end
-__ratlas_modules[21] = function()
+__ratlas_modules[23] = function()
 return function(folderApi, uiParts, box, fieldClones, clone, getConfig, getUi, saveConfig, localPlayer)
 	folderApi.AddSwitch = function(text, callback, configSource, configKey, options)
 		local switchApi = {}
@@ -2569,7 +3029,7 @@ return function(folderApi, uiParts, box, fieldClones, clone, getConfig, getUi, s
 end
 
 end
-__ratlas_modules[22] = function()
+__ratlas_modules[24] = function()
 return function(folderApi, uiParts, box, fieldClones, clone)
 	folderApi.AddTextBox = function(placeholderText, callback, text, skipInitialCallback, options)
 		local textBoxApi = {}
@@ -2621,7 +3081,7 @@ return function(folderApi, uiParts, box, fieldClones, clone)
 end
 
 end
-__ratlas_modules[23] = function()
+__ratlas_modules[25] = function()
 return function(
 	folderApi,
 	uiParts,
@@ -3122,7 +3582,7 @@ return function(
 end
 
 end
-__ratlas_modules[24] = function()
+__ratlas_modules[26] = function()
 return function(
 	folderApi,
 	uiParts,
@@ -3224,7 +3684,7 @@ return function(
 end
 
 end
-__ratlas_modules[25] = function()
+__ratlas_modules[27] = function()
 return function(context)
 	return function()
 		local previous = context.ScreenGui:FindFirstChild("Modal")
@@ -3400,7 +3860,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[26] = function()
+__ratlas_modules[28] = function()
 return function(context)
 	return function()
 		local previous = context.ScreenGui:FindFirstChild("Modal")
@@ -3549,7 +4009,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[27] = function()
+__ratlas_modules[29] = function()
 return function(context)
 	return function(text, entryNames, entryInfo)
 		local Modal = context.ScreenGui:FindFirstChild("Modal")
@@ -4653,7 +5113,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[28] = function()
+__ratlas_modules[30] = function()
 return function(context)
 	return function(text, amuletKey, v70)
 		local Modal = context.ScreenGui:FindFirstChild("Modal")
@@ -5060,7 +5520,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[29] = function()
+__ratlas_modules[31] = function()
 return function(context)
 	return function(text, text2)
 		if context.ScreenGui:FindFirstChild("Tooltip") then
@@ -5119,7 +5579,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[30] = function()
+__ratlas_modules[32] = function()
 return function(context)
 	local setField = function(fieldName)
 		if context.currentFieldName() ~= fieldName then
@@ -5527,7 +5987,488 @@ return function(context)
 end
 
 end
-__ratlas_modules[31] = function()
+__ratlas_modules[33] = function()
+return function()
+	return {
+		antfire = {},
+		aphids = {},
+		avoid = {},
+		balloons = {},
+		blooms = {},
+		bubbles = {},
+		clouds = {},
+		cococrab = {},
+		coconuts = {},
+		combococonuts = {},
+		commando = {},
+		crabcoconuts = {},
+		dupedbear = {},
+		dupedsmiley = {},
+		dupedtokens = {},
+		fireflies = {},
+		flames = {},
+		fuzzbombs = {},
+		guiding = {},
+		grenades = {},
+		kingbeetle = {},
+		leaves = {},
+		lobs = {},
+		marks = {},
+		meteors = {},
+		mobs = {},
+		petals = {},
+		planters = {},
+		precise = {},
+		precise2 = {},
+		precisegroup = {},
+		precisemark = {},
+		puffshrooms = {},
+		puppyball = {},
+		showers = {},
+		slots = {},
+		snowbear = {},
+		sprinklers = {},
+		sprouts = {},
+		stickers = {},
+		stumpsnail = {},
+		triangulate = {},
+		tunnelbear = {},
+		totems = {},
+		tokenlink = {},
+		tokens = {},
+		stickbug = {},
+		giftedvicious = {},
+		vicious = {},
+		windy = {},
+		windymob = {},
+		cogs = {},
+		mech = {},
+		cogturrets = {},
+		cogsaws = {},
+		goldcogs = {},
+		megamech = {},
+		partycog = {},
+		partymech = {},
+		partycogturret = {},
+		partymegamech = {},
+	}
+end
+
+end
+__ratlas_modules[34] = function()
+return function(context)
+	if workspace:FindFirstChild("Collectibles") then
+		context.connections:Add(
+			"collectibles",
+			workspace.Collectibles.ChildAdded:Connect(function(n)
+				local u = n.FrontDecal.Texture
+
+				if u == "rbxassetid://1629547638" then
+					context.tracked().tokenlink[n] = true
+				else
+					context.tracked().tokens[n] = true
+				end
+			end)
+		)
+
+		context.connections:Add(
+			"collectibles2",
+			workspace.Collectibles.ChildRemoved:Connect(function(n)
+				context.tracked().tokenlink[n] = nil
+				context.tracked().tokens[n] = nil
+			end)
+		)
+	end
+end
+
+end
+__ratlas_modules[35] = function()
+return function(context)
+	local slotIcons = {
+		["rbxassetid://3690982763"] = "sprinkler",
+		["rbxassetid://3012679515"] = "coconut",
+		["rbxassetid://2863122826"] = "microconverter",
+		["rbxassetid://2863468407"] = "fielddice",
+		["rbxassetid://1838129169"] = "gumdrops",
+		["rbxassetid://2314214749"] = "stinger",
+	}
+
+	for _, child in ipairs(context.localPlayer.PlayerGui.ScreenGui.PlayerActivesGui:GetChildren()) do
+		context.setThreadCount(context.threadCount() + 1)
+
+		context.connections:Add(
+			context.threadCount(),
+			child.ChildAdded:Connect(function(n)
+				if n.Name == "ProtoTile" then
+					local H = slotIcons[n.Stage.IconLabel.Image]
+
+					if H then
+						context.tracked().slots[H] = child
+					end
+				end
+			end)
+		)
+
+		context.setThreadCount(context.threadCount() + 1)
+
+		context.connections:Add(
+			context.threadCount(),
+			child.ChildRemoved:Connect(function(n)
+				if n.Name == "ProtoTile" then
+					local l = slotIcons[n.Stage.IconLabel.Image]
+
+					if l then
+						context.tracked().slots[l] = nil
+					end
+				end
+			end)
+		)
+
+		local ProtoTile = child:FindFirstChild("ProtoTile")
+
+		if ProtoTile then
+			local slotName = slotIcons[ProtoTile.Stage.IconLabel.Image]
+
+			if slotName then
+				context.tracked().slots[slotName] = child
+			end
+		end
+	end
+end
+
+end
+__ratlas_modules[36] = function()
+return function(context)
+	context.connections:Add(
+		"planters",
+		workspace.Planters.ChildAdded:Connect(function(child)
+			if child.Name == "PlanterBulb" then
+				if child:FindFirstChild("Gui Attach") then
+					local textLabel = child["Gui Attach"]["Planter Gui"].Bar.TextLabel
+
+					table.insert(context.tracked().planters, {
+						field = context.getFieldAt(child.Position).Name,
+						position = child.Position,
+						name = string.match(textLabel.Text, "(.+)%s%("),
+						puffshrooms = child.PuffshroomSpores,
+						percent = child.GrowthPercent,
+						textLabel = textLabel,
+					})
+				end
+			end
+		end)
+	)
+
+	context.connections:Add(
+		"planters2",
+		workspace.Planters.ChildRemoved:Connect(function(child)
+			if child.Name == "PlanterBulb" then
+				if child:FindFirstChild("Gui Attach") then
+					local planterName = string.match(child["Gui Attach"]["Planter Gui"].Bar.TextLabel.Text, "(.+)%s%(")
+
+					for i, planter in ipairs(context.tracked().planters) do
+						if planter.name == planterName then
+							table.remove(context.tracked().planters, i)
+							break
+						end
+					end
+				end
+			end
+		end)
+	)
+
+	for _, child in ipairs(workspace.Planters:GetChildren()) do
+		if not (child.Name ~= "PlanterBulb" or not child:FindFirstChild("Gui Attach")) then
+			local textLabel = child["Gui Attach"]["Planter Gui"].Bar.TextLabel
+			local field = context.getFieldAt(child.Position)
+
+			if field then
+				table.insert(context.tracked().planters, {
+					field = field.Name,
+					position = child.Position,
+					name = string.match(textLabel.Text, "(.+)%s%("),
+					puffshrooms = child.PuffshroomSpores,
+					percent = child.GrowthPercent,
+					textLabel = textLabel,
+				})
+			end
+		end
+	end
+end
+
+end
+__ratlas_modules[37] = function()
+return function(context)
+	do
+		local bossMobKeys = {
+			["Coconut Crab (Lvl 12)"] = "cococrab",
+			["King Beetle (Lvl 7)"] = "kingbeetle",
+			["Stump Snail (Lvl 6)"] = "stumpsnail",
+			["Tunnel Bear (Lvl 9)"] = "tunnelbear",
+		}
+
+		local mobTrackers = {
+			Aphid = context.tracked().aphids,
+			Stick = context.tracked().stickbug,
+			Snowbear = context.tracked().snowbear,
+			["Windy Bee"] = context.tracked().windymob,
+			["Commando Chick"] = context.tracked().commando,
+			["Gifted Vicious"] = context.tracked().giftedvicious,
+			Vicious = context.tracked().vicious,
+		}
+
+		context.connections:Add(
+			"monsters",
+			workspace.Monsters.ChildAdded:Connect(function(child)
+				local name = child.Name
+				local bossKey = bossMobKeys[name]
+
+				if not bossKey then
+					if name ~= "Mondo Chick (Lvl 8)" then
+						for k, mobTable in pairs(mobTrackers) do
+							if not string.find(name, k, 1, true) then
+								continue
+							end
+							mobTable[child] = true
+							return
+						end
+
+						context.tracked().mobs[child] = true
+					else
+						context.tracked().mondo = child
+					end
+				else
+					context.tracked()[bossKey][child] = true
+				end
+			end)
+		)
+
+		context.connections:Add(
+			"monsters2",
+			workspace.Monsters.ChildRemoved:Connect(function(child)
+				local name = child.Name
+				local bossKey = bossMobKeys[name]
+
+				if not bossKey then
+					if name ~= "Mondo Chick (Lvl 8)" then
+						for k, mobTable in pairs(mobTrackers) do
+							if not string.find(name, k, 1, true) then
+								continue
+							end
+							mobTable[child] = nil
+							return
+						end
+
+						context.tracked().mobs[child] = nil
+					else
+						context.tracked().mondo = nil
+					end
+				else
+					context.tracked()[bossKey][child] = nil
+				end
+			end)
+		)
+
+		for _, child in ipairs(workspace.Monsters:GetChildren()) do
+			local name = child.Name
+			local bossKey = bossMobKeys[name]
+
+			if not bossKey then
+				if name ~= "Mondo Chick (Lvl 8)" then
+					local matched = nil
+
+					for k, mobTable in pairs(mobTrackers) do
+						if string.find(name, k, 1, true) then
+							mobTable[child] = true
+							matched = true
+							break
+						end
+					end
+
+					if not matched then
+						context.tracked().mobs[child] = true
+					end
+				else
+					context.tracked().mondo = child
+				end
+			else
+				context.tracked()[bossKey][child] = true
+			end
+		end
+	end
+end
+
+end
+__ratlas_modules[38] = function()
+return function(context)
+	context.connections:Add(
+		"particles",
+		workspace.Particles.ChildAdded:Connect(function(n)
+			local L = n.Name
+
+			if L == "WarningDisk" then
+				if
+					context.cfg().autofarm.farmmeteorshowers
+					and context.RunService.Heartbeat:Wait()
+					and n.BrickColor.Name == "Royal purple"
+				then
+					context.tracked().meteors[n] = true
+				end
+
+				if n.Size.X < 10 and context.cfg().autofarm.farmshowers then
+					context.tracked().showers[n] = os.time()
+				elseif n.Size.X > 38 then
+					context.tracked().crabcoconuts[n] = os.time()
+
+					if context.state().coconuts then
+						context.state().coconuts += 1
+					end
+				elseif
+					n.Size.X > 20
+					and n.Size.X < 40
+					and (
+						context.cfg().autofarm.farmcoconuts
+						or context.cfg().autofarm.farmcombococonuts
+						or context.cfg().convert.coconut
+					)
+				then
+					if n:FindFirstChild("GuiAttach") then
+						context.tracked().combococonuts[n] = true
+					else
+						context.tracked().coconuts[n] = os.time()
+						local P
+
+						P = n.ChildAdded:Connect(function(l)
+							if l.Name == "GuiAttach" then
+								context.tracked().coconuts[n] = nil
+								context.tracked().combococonuts[n] = true
+								P:Disconnect()
+							end
+						end)
+
+						task.wait(0.25)
+
+						if P then
+							P:Disconnect()
+						end
+					end
+				elseif n.Size.X == 10 and context.cfg().combat.killvicious then
+					context.tracked().avoid[n] = 8
+				end
+			elseif L == "AreaRing" and context.cfg().autofarm.farmmarks then
+				context.tracked().marks[n] = true
+			elseif
+				L == "Bubble"
+				and not context.state().bubbleHook
+				and (
+					context.cfg().autofarm.farmbubbles
+					or context.cfg().autofarm.autopopstar
+					or context.cfg().face.bubbles
+					or context.cfg().face.gbubbles
+				)
+			then
+				context.tracked().bubbles[n] = true
+			elseif
+				L == "Crosshair"
+				and not context.state().precise
+				and (
+					context.cfg().autofarm.farmprecise
+					or context.cfg().autofarm.farmprecisemark
+					or context.cfg().convert.standInPrecise
+				)
+			then
+				context.tracked().precise[n] = true
+			elseif L == "DustBunnyInstance" and context.cfg().autofarm.farmfuzzbombs then
+				context.tracked().fuzzbombs[n] = true
+			elseif L == "Guiding Star" and context.cfg().autofarm.autoguidingstar then
+				context.tracked().guiding[n] = true
+			elseif L == "Grenade" and (context.cfg().combat.killcommando or context.cfg().combat.commandohelp) then
+				context.tracked().grenades[n] = true
+			elseif L == "Triangle" and context.cfg().autofarm.farmtriangulate then
+				context.tracked().triangulate[n] = true
+			elseif L == "StickBugTotem" and context.cfg().stickbug.destroytotems then
+				context.tracked().totems[n] = true
+			elseif (L == "Gust" or L == "TornadoInstance") and context.cfg().combat.killwindy then
+				context.tracked().avoid[n] = 22
+			elseif
+				L == "PetalPart"
+				and (
+					context.cfg().autofarm.farmblooms
+					or context.cfg().autofarm.farmpetals
+					or context.cfg().autoquest.blooms
+				)
+			then
+				context.tracked().petals[n] = true
+			end
+		end)
+	)
+
+	context.connections:Add(
+		"particles2",
+		workspace.Particles.ChildRemoved:Connect(function(n)
+			local H = n.Name
+
+			if H == "WarningDisk" then
+				if n.BrickColor.Name == "Royal purple" then
+					context.tracked().meteors[n] = nil
+				end
+
+				if n.Size.X < 10 then
+					context.tracked().showers[n] = nil
+				elseif n.Size.X > 38 then
+					context.tracked().crabcoconuts[n] = nil
+				elseif n.Size.X > 20 and n.Size.X < 40 then
+					context.tracked().combococonuts[n] = nil
+					context.tracked().coconuts[n] = nil
+				elseif n.Size.X == 10 then
+					task.wait(2)
+
+					if context.tracked() then
+						context.tracked().avoid[n] = nil
+					end
+				end
+			elseif H == "AreaRing" then
+				context.tracked().marks[n] = nil
+			elseif H == "Bubble" then
+				context.tracked().bubbles[n] = nil
+			elseif H == "Crosshair" and not context.state().precise then
+				context.tracked().precise[n] = nil
+			elseif H == "DustBunnyInstance" then
+				context.tracked().fuzzbombs[n] = nil
+			elseif H == "Guiding Star" then
+				context.tracked().guiding[n] = nil
+			elseif H == "Grenade" then
+				context.tracked().grenades[n] = nil
+			elseif H == "Triangle" then
+				context.tracked().triangulate[n] = nil
+			elseif H == "StickBugTotem" then
+				context.tracked().totems[n] = nil
+			elseif H == "Gust" or H == "TornadoInstance" then
+				context.tracked().avoid[n] = nil
+			elseif H == "PetalPart" then
+				context.tracked().petals[n] = nil
+			end
+		end)
+	)
+
+	context.connections:Add(
+		"petalCollected",
+		context.ReplicatedStorage.Events.PetalCollected.OnClientEvent:Connect(function(id)
+			if id == nil then
+				return
+			end
+
+			for petal in pairs(context.tracked().petals) do
+				if petal.Name == true and petal.ID == id then
+					context.tracked().petals[petal] = nil
+				end
+			end
+		end)
+	)
+end
+
+end
+__ratlas_modules[39] = function()
 return function(context)
 	local watchBalloons, watchClouds, watchDupedTokens, watchStations
 
@@ -5726,7 +6667,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[32] = function()
+__ratlas_modules[40] = function()
 return function(context)
 	return function(enable)
 		if not (not enable or context.connections:Get("alert")) then
@@ -5934,7 +6875,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[33] = function()
+__ratlas_modules[41] = function()
 return function(context)
 	local watchFlowers, watchBlooms
 
@@ -6006,7 +6947,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[34] = function()
+__ratlas_modules[42] = function()
 return function(context)
 	local watchNpcBees, watchRbcMobs
 
@@ -6110,7 +7051,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[35] = function()
+__ratlas_modules[43] = function()
 return function(context)
 	local findMeteor
 
@@ -6141,7 +7082,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[36] = function()
+__ratlas_modules[44] = function()
 return function(
 	input,
 	getSecureCall,
@@ -6277,7 +7218,7 @@ return function(
 end
 
 end
-__ratlas_modules[37] = function()
+__ratlas_modules[45] = function()
 return function(inventory, getGameApi, getSecureCall)
 	inventory.GetName = function(owner, eggKey)
 		if not owner.names then
@@ -6399,7 +7340,7 @@ return function(inventory, getGameApi, getSecureCall)
 end
 
 end
-__ratlas_modules[38] = function()
+__ratlas_modules[46] = function()
 return function(getTimer, setTimer, getGameApi, getSecureCall)
 	local mobCooldown
 	mobCooldown = function(spawner, asText)
@@ -6467,7 +7408,7 @@ return function(getTimer, setTimer, getGameApi, getSecureCall)
 end
 
 end
-__ratlas_modules[39] = function()
+__ratlas_modules[47] = function()
 return function(getConfig, planterInfo, isPlanterItemConflict)
 	return function(planter, withName, v67)
 		if not planter then
@@ -6610,7 +7551,7 @@ return function(getConfig, planterInfo, isPlanterItemConflict)
 end
 
 end
-__ratlas_modules[40] = function()
+__ratlas_modules[48] = function()
 return function(getNodes, getLinks)
 	return function(from, to, useCannon, nodes, links)
 		local nodePositions = nodes or getNodes()
@@ -6856,7 +7797,7 @@ return function(getNodes, getLinks)
 end
 
 end
-__ratlas_modules[41] = function()
+__ratlas_modules[49] = function()
 return function(getHumanoid, distanceTo, connections, RunService)
 	return function(target, timeout, range)
 		if getHumanoid().Health == 0 then
@@ -6918,7 +7859,7 @@ return function(getHumanoid, distanceTo, connections, RunService)
 end
 
 end
-__ratlas_modules[42] = function()
+__ratlas_modules[50] = function()
 return function(getState, getPathLinks, getCannonLinks, getJumpLinks)
 	local function setCannonPaths(enable)
 		if not enable or getState().cannon then
@@ -6968,7 +7909,700 @@ return function(getState, getPathLinks, getCannonLinks, getJumpLinks)
 end
 
 end
-__ratlas_modules[43] = function()
+__ratlas_modules[51] = function()
+return function(context)
+	local function travelTo(to, stepLabel)
+		if context.getHumanoid().Health == 0 then
+			error("return", 0)
+		end
+
+		context.waitForLanding()
+		context.state().break1 = nil
+		local cannon = context.cfg().vars.cannon
+		local path, reason = context.findPath(context.getRootPart().Position, to, cannon)
+
+		if reason == "gift_goal" or reason == "gift_start" then
+			context.logger().warn("Path blocked by a gift", stepLabel and "(" .. stepLabel .. ")" or nil)
+			task.wait(1)
+			return
+		end
+
+		if not path and context.distanceTo(context.localPlayer.SpawnPos.Value.Position, true) > 9 then
+			context.logger().warn("No path found", stepLabel and "(" .. stepLabel .. ")" or nil)
+			context.getHumanoid().Health = 0
+			context.localPlayer.CharacterAdded:Wait()
+			task.wait(1)
+			error("return", 0)
+		elseif not path then
+			context.logger().warn("No path found", stepLabel and "(" .. stepLabel .. ")" or nil)
+			task.wait(1)
+			error("return", 0)
+		end
+
+		for _, waypoint in ipairs(path) do
+			if not (not context.state().break1 and context.getHumanoid().Health ~= 0) then
+				break
+			end
+
+			if not (waypoint.Label == "" or waypoint.Label == "Jump" or waypoint.Label == "Jump1") then
+				context.handlers()[waypoint.Label](waypoint.Position)
+				continue
+			end
+			local position2 = context.getRootPart().Position
+			local stuckTime = 0
+
+			if not (waypoint.Label ~= "Jump1" or not (context.getHumanoid().WalkSpeed > 55)) then
+				task.wait(0.1)
+			end
+
+			if waypoint.Label == "Jump" or waypoint.Label == "Jump1" then
+				local now = os.clock()
+
+				while context.distanceTo(waypoint.Position, true) > 4 do
+					if context.getHumanoid().Jump then
+						if os.clock() - now < 4 then
+							context.RunService.Heartbeat:Wait()
+							continue
+						end
+						break
+					elseif context.getHumanoid():GetState() == Enum.HumanoidStateType.Freefall then
+						if os.clock() - now < 4 then
+							context.RunService.Heartbeat:Wait()
+							continue
+						end
+						break
+					elseif context.getHumanoid():GetState() == Enum.HumanoidStateType.Landed then
+						if os.clock() - now < 4 then
+							context.RunService.Heartbeat:Wait()
+							continue
+						end
+						break
+					elseif context.localPlayer.Character:FindFirstChild("Glider") then
+						if os.clock() - now < 4 then
+							context.RunService.Heartbeat:Wait()
+							continue
+						end
+					end
+
+					break
+				end
+
+				if
+					context.distanceTo(waypoint.Position, true) > 4
+					or math.abs(position2.Y - waypoint.Position.Y) > 2
+				then
+					context.disableJumpRequests()
+				end
+			end
+
+			context.getHumanoid():MoveTo(waypoint.Position)
+
+			while context.distanceTo(waypoint.Position, true) > 4 do
+				if not context.RunService.Heartbeat:Wait() then
+					break
+				end
+
+				if not (context.distanceTo(position2) < 0.1) then
+					stuckTime = 0
+				else
+					stuckTime += context.RunService.Heartbeat:Wait()
+					if stuckTime > 0.1 then
+						context.stopMovement()
+						return
+					end
+				end
+
+				position2 = context.getRootPart().Position
+			end
+		end
+	end
+
+	local goTo = function(target, label)
+		if context.distanceTo(target) > 10 then
+			context.state().stopface = true
+
+			if context.UserInputService.MouseIcon == "rbxasset://textures/MouseLockedCursor.png" then
+				context.input.prepareInput()
+				context.input.pressKey(Enum.KeyCode.LeftShift)
+			end
+
+			travelTo(target, label)
+
+			if context.distanceTo(target) > 10 then
+				error("return", 0)
+			else
+				context.state().stopface = nil
+			end
+		end
+	end
+
+	local goToField = function()
+		if context.getFieldAt(context.getRootPart().Position) ~= context.currentField() then
+			context.state().stopface = true
+
+			if context.UserInputService.MouseIcon == "rbxasset://textures/MouseLockedCursor.png" then
+				context.input.prepareInput()
+				context.input.pressKey(Enum.KeyCode.LeftShift)
+			end
+
+			travelTo(
+				context.position() + Vector3.new(0, 0, context.currentFieldName() == "Coconut Field" and -10 or 0),
+				context.currentFieldName()
+			)
+
+			if context.getFieldAt(context.getRootPart().Position) ~= context.currentField() then
+				local field = context.getFieldAt(context.getRootPart().Position)
+				context.logger().warn("Failed to move to", context.currentFieldName())
+				context.logger().warn("Player field", field and field.Name or "nil")
+				error("return", 0)
+			else
+				context.state().stopface = nil
+			end
+		end
+	end
+	return goTo, goToField
+end
+
+end
+__ratlas_modules[52] = function()
+return function(context)
+	context.handlers()["Pineapple Patch"] = function(waypoint)
+		context.useToyAt("Red Cannon", "Fire the Red Cannon")
+		task.wait(1.85)
+		context.input.pressKey(Enum.KeyCode.Space)
+		context.input.pressKey(Enum.KeyCode.Space)
+		context.getHumanoid():MoveTo(waypoint + Vector3.new(0, 0, 20))
+		task.wait(3)
+		context.input.pressKey(Enum.KeyCode.Space)
+		context.getHumanoid():MoveTo(context.getRootPart().Position)
+		context.waitForLanding()
+	end
+
+	context.handlers()["Stump Field"] = function(waypoint)
+		context.useToyAt("Red Cannon", "Fire the Red Cannon")
+		task.wait(1.85)
+		context.input.pressKey(Enum.KeyCode.Space)
+		context.input.pressKey(Enum.KeyCode.Space)
+		context.getHumanoid():MoveTo(waypoint)
+		task.wait(5.4)
+		context.input.pressKey(Enum.KeyCode.Space)
+		context.getHumanoid():MoveTo(context.getRootPart().Position)
+		context.waitForLanding()
+	end
+
+	context.handlers()["Treat Dispenser"] = function(waypoint)
+		context.useToyAt("Red Cannon", "Fire the Red Cannon")
+		task.wait(1.6)
+		context.input.pressKey(Enum.KeyCode.Space)
+		context.input.pressKey(Enum.KeyCode.Space)
+		context.getHumanoid():MoveTo(waypoint)
+		task.wait(2.3)
+		context.input.pressKey(Enum.KeyCode.Space)
+		context.getHumanoid():MoveTo(context.getRootPart().Position)
+		context.waitForLanding()
+	end
+
+	context.handlers()["Badge Guild"] = function(waypoint)
+		context.useToyAt("Red Cannon", "Fire the Red Cannon")
+		task.wait(0.95)
+		context.input.pressKey(Enum.KeyCode.Space)
+		context.input.pressKey(Enum.KeyCode.Space)
+		context.getHumanoid():MoveTo(waypoint)
+		task.wait(4.7)
+		context.input.pressKey(Enum.KeyCode.Space)
+		context.getHumanoid():MoveTo(context.getRootPart().Position)
+		context.waitForLanding()
+	end
+
+	context.handlers()["Cactus Field"] = function(waypoint)
+		context.useToyAt("Red Cannon", "Fire the Red Cannon")
+		task.wait(0.95)
+		context.input.pressKey(Enum.KeyCode.Space)
+		context.input.pressKey(Enum.KeyCode.Space)
+		context.getHumanoid():MoveTo(waypoint)
+		task.wait(2.7)
+		context.input.pressKey(Enum.KeyCode.Space)
+		context.getHumanoid():MoveTo(context.getRootPart().Position)
+		context.waitForLanding()
+	end
+
+	context.handlers()["Honey Bee"] = function(waypoint)
+		context.useToyAt("Red Cannon", "Fire the Red Cannon")
+		task.wait(1.15)
+		context.input.pressKey(Enum.KeyCode.Space)
+		context.input.pressKey(Enum.KeyCode.Space)
+		context.getHumanoid():MoveTo(waypoint)
+		task.wait(6)
+		context.input.pressKey(Enum.KeyCode.Space)
+		context.getHumanoid():MoveTo(context.getRootPart().Position)
+		context.waitForLanding()
+	end
+
+	context.handlers()["Mythic Meteor Shower"] = function(waypoint)
+		context.useToyAt("Red Cannon", "Fire the Red Cannon")
+		task.wait(0.95)
+		context.input.pressKey(Enum.KeyCode.Space)
+		context.input.pressKey(Enum.KeyCode.Space)
+		context.getHumanoid():MoveTo(waypoint)
+		context.waitForLanding()
+	end
+
+	context.handlers()["Pine Tree Forest"] = function(waypoint)
+		context.useToyAt("Red Cannon", "Fire the Red Cannon")
+		task.wait(0.925)
+		context.input.pressKey(Enum.KeyCode.Space)
+		context.input.pressKey(Enum.KeyCode.Space)
+		context.getHumanoid():MoveTo(waypoint)
+		task.wait(5)
+		context.input.pressKey(Enum.KeyCode.Space)
+		context.getHumanoid():MoveTo(context.getRootPart().Position)
+		context.waitForLanding()
+	end
+
+	context.handlers()["Polar Bear"] = function(waypoint)
+		context.useToyAt("Red Cannon", "Fire the Red Cannon")
+		task.wait(1.2)
+		context.input.pressKey(Enum.KeyCode.Space)
+		context.input.pressKey(Enum.KeyCode.Space)
+		context.getHumanoid():MoveTo(waypoint)
+		task.wait(1.4)
+		context.input.pressKey(Enum.KeyCode.Space)
+		context.getHumanoid():MoveTo(context.getRootPart().Position)
+		context.waitForLanding()
+	end
+
+	context.handlers()["Pumpkin Patch"] = function(waypoint)
+		context.useToyAt("Red Cannon", "Fire the Red Cannon")
+		task.wait(0.95)
+		context.input.pressKey(Enum.KeyCode.Space)
+		context.input.pressKey(Enum.KeyCode.Space)
+		context.getHumanoid():MoveTo(waypoint)
+		task.wait(3.5)
+		context.input.pressKey(Enum.KeyCode.Space)
+		context.getHumanoid():MoveTo(context.getRootPart().Position)
+		context.waitForLanding()
+	end
+
+	context.handlers()["Rose Field"] = function(waypoint)
+		context.useToyAt("Red Cannon", "Fire the Red Cannon")
+		task.wait(0.55)
+		context.input.pressKey(Enum.KeyCode.Space)
+		context.input.pressKey(Enum.KeyCode.Space)
+		context.getHumanoid():MoveTo(waypoint)
+		task.wait(3)
+		context.input.pressKey(Enum.KeyCode.Space)
+		context.getHumanoid():MoveTo(context.getRootPart().Position)
+		context.waitForLanding()
+	end
+
+	context.handlers().DiamondGlider = function(waypoint)
+		task.wait(0.3)
+		context.input.prepareInput()
+		context.input.pressKey(Enum.KeyCode.Space, true)
+		task.wait(0.3)
+		context.input.prepareInput()
+		context.input.pressKey(Enum.KeyCode.Space)
+		context.getHumanoid():MoveTo(waypoint)
+		task.wait(2.8)
+		context.input.prepareInput()
+		context.input.pressKey(Enum.KeyCode.Space)
+		context.getHumanoid():MoveTo(context.getRootPart().Position)
+		context.waitForLanding()
+	end
+
+	context.handlers().Diamond1 = function()
+		context.input.prepareInput()
+		context.input.pressKey(Enum.KeyCode.LeftShift)
+		local currentCamera = workspace.CurrentCamera
+		currentCamera.CFrame =
+			CFrame.fromMatrix(currentCamera.CFrame.Position, Vector3.new(1, 0, 0), Vector3.new(0, 1, -0.5))
+		task.wait(0.2)
+		context.input.prepareInput()
+		context.input.pressKey(Enum.KeyCode.LeftShift)
+		task.wait(0.2)
+		context.input.prepareInput()
+		context.input.pressKey(Enum.KeyCode.Space, true)
+		task.wait(0.45)
+		context.input.prepareInput()
+		context.input.pressKey(Enum.KeyCode.Space)
+		task.wait(0.4)
+		context.input.prepareInput()
+		context.input.pressKey(Enum.KeyCode.Space)
+		context.waitForLanding()
+	end
+
+	context.handlers().Diamond2 = function()
+		context.input.prepareInput()
+		context.input.pressKey(Enum.KeyCode.LeftShift)
+		local currentCamera = workspace.CurrentCamera
+		currentCamera.CFrame =
+			CFrame.fromMatrix(currentCamera.CFrame.Position, Vector3.new(1, 0, 0), Vector3.new(0, 1, -0.5))
+		task.wait(0.2)
+		context.input.prepareInput()
+		context.input.pressKey(Enum.KeyCode.LeftShift)
+		task.wait(0.2)
+		context.input.prepareInput()
+		context.input.pressKey(Enum.KeyCode.Space, true)
+		task.wait(0.4)
+		context.input.prepareInput()
+		context.input.pressKey(Enum.KeyCode.Space)
+		task.wait(0.5)
+		context.input.prepareInput()
+		context.input.pressKey(Enum.KeyCode.Space)
+		context.waitForLanding()
+	end
+
+	context.handlers().Diamond3 = function()
+		context.input.prepareInput()
+		context.input.pressKey(Enum.KeyCode.LeftShift)
+		local currentCamera = workspace.CurrentCamera
+		currentCamera.CFrame =
+			CFrame.fromMatrix(currentCamera.CFrame.Position, Vector3.new(1, 0, 0), Vector3.new(0, 1, -0.5))
+		task.wait(0.2)
+		context.input.prepareInput()
+		context.input.pressKey(Enum.KeyCode.LeftShift)
+		task.wait(0.2)
+		context.input.prepareInput()
+		context.input.pressKey(Enum.KeyCode.Space, true)
+		task.wait(0.4)
+		context.input.prepareInput()
+		context.input.pressKey(Enum.KeyCode.Space)
+		task.wait(0.4)
+		context.input.prepareInput()
+		context.input.pressKey(Enum.KeyCode.Space)
+		context.waitForLanding()
+	end
+
+	context.handlers().Diamond4 = function()
+		context.walkTo(Vector3.new(-340, 132, -378), true, 5)
+		context.input.prepareInput()
+		context.input.pressKey(Enum.KeyCode.LeftShift)
+		local currentCamera = workspace.CurrentCamera
+		currentCamera.CFrame =
+			CFrame.fromMatrix(currentCamera.CFrame.Position, Vector3.new(1, 0, 0), Vector3.new(0, -1, -0.5))
+		task.wait(0.2)
+		context.input.prepareInput()
+		context.input.pressKey(Enum.KeyCode.LeftShift)
+		task.wait(0.2)
+		context.input.prepareInput()
+		context.input.pressKey(Enum.KeyCode.Space, true)
+		task.wait(0.4)
+		context.input.prepareInput()
+		context.input.pressKey(Enum.KeyCode.Space)
+		task.wait(0.4)
+		context.input.prepareInput()
+		context.input.pressKey(Enum.KeyCode.Space)
+		context.waitForLanding()
+	end
+
+	context.handlers().Diamond5 = function()
+		context.input.prepareInput()
+		context.input.pressKey(Enum.KeyCode.LeftShift)
+		local currentCamera = workspace.CurrentCamera
+		currentCamera.CFrame =
+			CFrame.fromMatrix(currentCamera.CFrame.Position, Vector3.new(1, 0, 0), Vector3.new(0, -1, -0.5))
+		task.wait(0.2)
+		context.input.prepareInput()
+		context.input.pressKey(Enum.KeyCode.LeftShift)
+		task.wait(0.2)
+		context.input.prepareInput()
+		context.input.pressKey(Enum.KeyCode.Space, true)
+		task.wait(0.4)
+		context.input.prepareInput()
+		context.input.pressKey(Enum.KeyCode.Space)
+		task.wait(0.5)
+		context.input.prepareInput()
+		context.input.pressKey(Enum.KeyCode.Space)
+		context.waitForLanding()
+	end
+
+	context.handlers().Diamond6 = function()
+		context.input.prepareInput()
+		context.input.pressKey(Enum.KeyCode.LeftShift)
+		local currentCamera = workspace.CurrentCamera
+		currentCamera.CFrame =
+			CFrame.fromMatrix(currentCamera.CFrame.Position, Vector3.new(1, 0, 0), Vector3.new(0, -1, -0.5))
+		task.wait(0.2)
+		context.input.prepareInput()
+		context.input.pressKey(Enum.KeyCode.LeftShift)
+		task.wait(0.2)
+		context.input.prepareInput()
+		context.input.pressKey(Enum.KeyCode.Space, true)
+		task.wait(0.45)
+		context.input.prepareInput()
+		context.input.pressKey(Enum.KeyCode.Space)
+		task.wait(0.4)
+		context.input.prepareInput()
+		context.input.pressKey(Enum.KeyCode.Space)
+		context.waitForLanding()
+	end
+
+	context.handlers().Drop = function()
+		task.wait(0.5)
+		context.waitForLanding()
+	end
+
+	context.handlers().Wait = function(waypoint)
+		task.wait(0.2)
+		context.getHumanoid():MoveTo(waypoint)
+		task.wait(0.2)
+		context.getHumanoid():MoveTo(waypoint + Vector3.new(0, 0, 2))
+		task.wait(0.2)
+	end
+
+	context.handlers()["Glue Dispenser"] = function(target)
+		if context.distanceTo(target) > 500 then
+			context.goTo()(
+				workspace.Toys["Gummy Bee Claimer"].Platform.Position + Vector3.new(-2, 0, 8),
+				"Gummy Bee Claimer"
+			)
+
+			if context.cfg().vars.movement == "Tween" then
+				task.wait(0.2)
+			end
+
+			context.waitForLanding()
+			context.disableJumpRequests()
+			task.wait(1)
+			context.inventory():Use("Gumdrops")
+			local now = os.clock()
+
+			while context.distanceTo(target) > 500 and os.clock() - now < 4 do
+				context.RunService.Heartbeat:Wait()
+			end
+
+			if context.distanceTo(target) > 500 then
+				error("return", 0)
+			end
+		end
+
+		context.walkTo(target, true, 10)
+	end
+
+	context.handlers().MultiJump = function(target)
+		local now = os.clock()
+
+		while context.distanceTo(target, true) > 8 do
+			if not context.RunService.Heartbeat:Wait() then
+				break
+			end
+
+			if os.clock() - now > 2 or context.getHumanoid().Health == 0 then
+				error("return", 0)
+			else
+				context.getHumanoid():MoveTo(target)
+				local y = target.Y
+
+				if math.abs(context.getRootPart().Position.Y - y) > 2 then
+					context.disableJumpRequests()
+				end
+			end
+		end
+	end
+
+	context.handlers().CoconutJump = function(target)
+		local now = os.clock()
+
+		while true do
+			local heartbeat
+
+			if context.distanceTo(target, true) > 4 then
+				heartbeat = context.RunService.Heartbeat
+
+				if heartbeat:Wait() then
+					if os.clock() - now > 2 or context.getHumanoid().Health == 0 then
+						error("return", 0)
+					else
+						context.getHumanoid():MoveTo(target)
+						context.disableJumpRequests()
+					end
+
+					continue
+				end
+
+				break
+			end
+
+			local y = target.Y
+
+			if math.abs(context.getRootPart().Position.Y - y) > 2 then
+				heartbeat = context.RunService.Heartbeat
+
+				if heartbeat:Wait() then
+					if os.clock() - now > 2 or context.getHumanoid().Health == 0 then
+						error("return", 0)
+					else
+						context.getHumanoid():MoveTo(target)
+						context.disableJumpRequests()
+					end
+
+					continue
+				end
+			end
+
+			break
+		end
+	end
+
+	context.handlers().KingBeetle = function()
+		if not workspace.Decorations.Misc:FindFirstChild("Blue Flower 5") then
+			context.walkTo(Vector3.new(219, 2, 125), true, 0)
+			task.wait(0.35)
+			context.disableJumpRequests()
+			context.walkTo(Vector3.new(219, 2, 150), true)
+		else
+			context.walkTo(Vector3.new(227, 2, 120), true, 0)
+			task.wait(0.35)
+			context.disableJumpRequests()
+			context.walkTo(Vector3.new(219, 18, 132), true)
+			context.walkTo(Vector3.new(219, 2, 150), true)
+		end
+	end
+
+	context.handlers().Night = function(waypoint)
+		task.wait(0.25)
+		context.disableJumpRequests()
+		context.getHumanoid():MoveTo(waypoint)
+		task.wait(1)
+	end
+
+	context.handlers().BluePortal = function()
+		context.useToyAt("Blue Portal", "Enter the Portal")
+	end
+
+	context.handlers().RedPortal = function()
+		context.useToyAt("Red Portal", "Enter the Portal")
+	end
+
+	context.handlers().BlueCannon = function()
+		context.useToyAt("Blue Cannon", "Fire the Blue Cannon")
+	end
+
+	context.handlers().YellowCannon = function()
+		context.useToyAt("Yellow Cannon", "Fire the Yellow Cannon")
+	end
+
+	context.handlers().Slingshot = function()
+		context.useToyAt("Slingshot", "Use the Slingshot")
+	end
+	return function()
+		context.handlers()["20BeeGate"] = function(waypoint)
+			context.useToyAt("Red Cannon", "Fire the Red Cannon")
+			task.wait(0.6)
+			context.input.pressKey(Enum.KeyCode.Space)
+			context.input.pressKey(Enum.KeyCode.Space)
+			context.getHumanoid():MoveTo(waypoint)
+			task.wait(5)
+			context.input.pressKey(Enum.KeyCode.Space)
+			context.getHumanoid():MoveTo(context.getRootPart().Position)
+			context.waitForLanding()
+		end
+
+		context.handlers()["Bamboo Field"] = function(waypoint)
+			context.useToyAt("Red Cannon", "Fire the Red Cannon")
+			task.wait(1.25)
+			context.input.pressKey(Enum.KeyCode.Space)
+			context.input.pressKey(Enum.KeyCode.Space)
+			context.getHumanoid():MoveTo(waypoint)
+			task.wait(2)
+			context.input.pressKey(Enum.KeyCode.Space)
+			context.getHumanoid():MoveTo(context.getRootPart().Position)
+			context.waitForLanding()
+		end
+
+		context.handlers()["Blue Flower Field"] = function(waypoint)
+			context.useToyAt("Red Cannon", "Fire the Red Cannon")
+			task.wait(0.7)
+			context.input.pressKey(Enum.KeyCode.Space)
+			context.input.pressKey(Enum.KeyCode.Space)
+			context.getHumanoid():MoveTo(waypoint)
+			task.wait(3.3)
+			context.input.pressKey(Enum.KeyCode.Space)
+			context.getHumanoid():MoveTo(context.getRootPart().Position)
+			context.waitForLanding()
+		end
+
+		context.handlers()["Blue HQ"] = function(waypoint)
+			context.useToyAt("Red Cannon", "Fire the Red Cannon")
+			task.wait(0.7)
+			context.input.pressKey(Enum.KeyCode.Space)
+			context.input.pressKey(Enum.KeyCode.Space)
+			context.getHumanoid():MoveTo(waypoint)
+			task.wait(4.4)
+			context.input.pressKey(Enum.KeyCode.Space)
+			context.getHumanoid():MoveTo(context.getRootPart().Position)
+			context.waitForLanding()
+		end
+
+		context.handlers()["Brown Bear"] = function(waypoint)
+			context.useToyAt("Red Cannon", "Fire the Red Cannon")
+			task.wait(1.4)
+			context.input.pressKey(Enum.KeyCode.Space)
+			context.input.pressKey(Enum.KeyCode.Space)
+			context.getHumanoid():MoveTo(waypoint)
+			task.wait(6)
+			context.input.pressKey(Enum.KeyCode.Space)
+			context.getHumanoid():MoveTo(context.getRootPart().Position)
+			context.waitForLanding()
+		end
+
+		context.handlers()["Clover Field"] = function(waypoint)
+			context.useToyAt("Red Cannon", "Fire the Red Cannon")
+			task.wait(0.5)
+			context.input.pressKey(Enum.KeyCode.Space)
+			context.input.pressKey(Enum.KeyCode.Space)
+			context.getHumanoid():MoveTo(waypoint)
+			task.wait(4)
+			context.input.pressKey(Enum.KeyCode.Space)
+			context.getHumanoid():MoveTo(context.getRootPart().Position)
+			context.waitForLanding()
+		end
+
+		context.handlers()["Mountain Top Field"] = function()
+			context.useToyAt("Red Cannon", "Fire the Red Cannon")
+			task.wait(2.25)
+		end
+
+		context.handlers()["Spider Field"] = function(waypoint)
+			context.useToyAt("Red Cannon", "Fire the Red Cannon")
+			task.wait(0.9)
+			context.input.pressKey(Enum.KeyCode.Space)
+			context.input.pressKey(Enum.KeyCode.Space)
+			context.getHumanoid():MoveTo(waypoint)
+			task.wait(0.3)
+			context.input.pressKey(Enum.KeyCode.Space)
+			context.getHumanoid():MoveTo(context.getRootPart().Position)
+			context.waitForLanding()
+		end
+
+		context.handlers()["Star Hall"] = function(waypoint)
+			context.useToyAt("Red Cannon", "Fire the Red Cannon")
+			task.wait(0.75)
+			context.input.pressKey(Enum.KeyCode.Space)
+			context.input.pressKey(Enum.KeyCode.Space)
+			context.getHumanoid():MoveTo(waypoint)
+			task.wait(4.15)
+			context.input.pressKey(Enum.KeyCode.Space)
+			context.getHumanoid():MoveTo(context.getRootPart().Position)
+			context.waitForLanding()
+		end
+
+		context.handlers()["Strawberry Field"] = function(waypoint)
+			context.useToyAt("Red Cannon", "Fire the Red Cannon")
+			task.wait(0.7)
+			context.input.pressKey(Enum.KeyCode.Space)
+			context.input.pressKey(Enum.KeyCode.Space)
+			context.getHumanoid():MoveTo(waypoint)
+			task.wait(1.8)
+			context.input.pressKey(Enum.KeyCode.Space)
+			context.getHumanoid():MoveTo(context.getRootPart().Position)
+			context.waitForLanding()
+		end
+	end
+end
+
+end
+__ratlas_modules[53] = function()
 return function()
 	return {
 		[2799] = {
@@ -7072,7 +8706,7 @@ return function()
 end
 
 end
-__ratlas_modules[44] = function()
+__ratlas_modules[54] = function()
 return function()
 	return {
 		{
@@ -35956,7 +37590,7 @@ return function()
 end
 
 end
-__ratlas_modules[45] = function()
+__ratlas_modules[55] = function()
 return function()
 	return {
 		[1301] = { [2423] = "Jump1", [2441] = "Jump1", [2432] = "Jump1" },
@@ -35985,13 +37619,13 @@ return function()
 end
 
 end
-__ratlas_modules[46] = function()
+__ratlas_modules[56] = function()
 return function()
 	return { 3258, 3259, 3260 }
 end
 
 end
-__ratlas_modules[47] = function()
+__ratlas_modules[57] = function()
 return function()
 	return {
 		Vector3.new(47, 30, 479),
@@ -39437,7 +41071,352 @@ return function()
 end
 
 end
-__ratlas_modules[48] = function()
+__ratlas_modules[58] = function()
+return function(context)
+	context.setBuffs({})
+
+	do
+		local fieldByImage = {
+			["rbxassetid://2908769047"] = "Dandelion Field",
+			["rbxassetid://2908769405"] = "Sunflower Field",
+			["rbxassetid://2908769124"] = "Mushroom Field",
+			["rbxassetid://2908768973"] = "Clover Field",
+			["rbxassetid://2908768899"] = "Blue Flower Field",
+			["rbxassetid://2908768829"] = "Bamboo Field",
+			["rbxassetid://2908769301"] = "Spider Field",
+			["rbxassetid://2908769330"] = "Strawberry Field",
+			["rbxassetid://2908769153"] = "Pineapple Patch",
+			["rbxassetid://2908769372"] = "Stump Field",
+			["rbxassetid://2908768937"] = "Cactus Field",
+			["rbxassetid://2908769220"] = "Pumpkin Patch",
+			["rbxassetid://2908769190"] = "Pine Tree Forest",
+			["rbxassetid://2908818982"] = "Rose Field",
+			["rbxassetid://2908769086"] = "Mountain Top Field",
+			["rbxassetid://2908769010"] = "Coconut Field",
+			["http://www.roblox.com/asset/?id=3835712489"] = "Pepper Patch",
+		}
+
+		local buffIcons = {}
+
+		for _, child in ipairs(context.localPlayer.PlayerGui.ScreenGui:GetChildren()) do
+			if child.Name == "TileGrid" then
+				table.insert(buffIcons, child)
+			end
+		end
+
+		table.sort(buffIcons, function(entryA, entryB)
+			return entryA.AbsolutePosition.Y < entryB.AbsolutePosition.Y
+		end)
+
+		context.state().boostsgrid = buffIcons[1]
+		context.state().passivesgrid = buffIcons[3] or buffIcons[2]
+		context.buffs().Materials = {}
+		context.buffs().Fields = {}
+		context.buffs().Nectar = {}
+		context.buffs().Graph = {}
+		context.buffs().Winds = {}
+
+		local buffKeys = {
+			["1442863423"] = "blueboost",
+			["1442859163"] = "redboost",
+			["65867881"] = "haste",
+			["1629649299"] = "focus",
+			["1442725244"] = "bombcombo",
+			["8083447646"] = "balloonaura",
+			["2000457501"] = "inspire",
+			["2499514197"] = "honeymark",
+			["2499540966"] = "pollenmark",
+			["6077288982"] = "festivemark",
+			["253828517"] = "melody",
+			["3080919019"] = "jbshare",
+			["5101691186"] = "guiding",
+			["247421299"] = "clock",
+			["7052520309"] = "tideblessing",
+			["4866023853"] = "mondo",
+			["8173559749"] = "precisemark",
+		}
+
+		local materialKeys = {
+			["3835877932"] = "TropicalDrink",
+			["2495936060"] = "BlueExtract",
+			["2495935291"] = "RedExtract",
+			["2314214749"] = "Stinger",
+			["2584584968"] = "Enzymes",
+			["2504978518"] = "Glue",
+			["2545746569"] = "Oil",
+		}
+
+		local nectarKeys = {
+			["8137322789"] = "Comforting",
+			["8137317537"] = "Motivating",
+			["8137320184"] = "Satisfying",
+			["8137318809"] = "Refreshing",
+			["8137321630"] = "Invigorating",
+		}
+
+		local ignoredBuffIds = {
+			"1472425802",
+			"1472580249",
+			"1472532912",
+			"1472491940",
+			"1837410537",
+			"2032949183",
+			"1489734171",
+		}
+
+		context.connections:Add(
+			"boosts",
+			context.state().boostsgrid.ChildAdded:Connect(function(child)
+				if child:FindFirstChild("BG") then
+					if child.BG:FindFirstChild("Icon") then
+						local image = child.BG.Icon.Image
+						local iconId = string.match(image, "%d+")
+						local buffKey = buffKeys[iconId]
+						local materialKey = materialKeys[iconId]
+						local nectarKey = nectarKeys[iconId]
+
+						if not (iconId ~= "7052520309" or not string.find(child.BG.Text.Text, "%", 1, true)) then
+							context.buffs()["Tidal Surge"] = true
+						elseif iconId == "5144723635" then
+							context.buffs().BubbleBloat = child.BG.Bar
+							context.buffs().Graph.bloat = child.BG.Text
+						elseif table.find(ignoredBuffIds, iconId) then
+							context.buffs().Bear = true
+							context.buffs().Graph.bear = child.BG.Text
+						elseif iconId == "5101328809" then
+							context.buffs()["Pop Star Aura"] = true
+							context.buffs().Graph.popstar = child.BG.Text
+						elseif iconId == "5101329167" then
+							context.buffs()["Scorching Star Aura"] = child.BG.Text
+							context.buffs().Graph.scorchingstar = child.BG.Text
+						elseif iconId == "5101329457" then
+							context.buffs()["Gummy Star Aura"] = true
+							context.buffs().Graph.gummystar = child.BG.Text
+						elseif iconId == "1472256444" then
+							context.buffs().BabyLove = true
+							context.buffs().Graph.babylove = child.BG.Text
+						elseif iconId == "8172818074" then
+							context.buffs().Precision = { Text = child.BG.Text, Percent = child.BG.Bar }
+							context.buffs().Graph.precision = child.BG.Text
+						elseif iconId == "15460474729" then
+							context.buffs().PuffBlessing = { Text = child.BG.Text, Percent = child.BG.Bar }
+						elseif iconId == "6299503651" then
+							context.buffs().NymphBlessing = { Text = child.BG.Text, Percent = child.BG.Bar }
+						elseif iconId == "8083443467" then
+							context.buffs().Balloon = { Text = child.BG.Text, Percent = child.BG.Bar }
+							context.buffs().Graph.blessing = child.BG.Text
+						elseif iconId == "6077286858" then
+							context.buffs().ReindeerFetch = { Text = child.BG.Text, Percent = child.BG.Bar }
+							context.buffs().Graph.reindeerfetch = child.BG.Text
+						elseif iconId == "247422112" then
+							context.buffs().PolarBear = child.BG.Text
+						elseif iconId == "3809516302" or iconId == "3582501342" then
+							context.buffs().Cloud = child.BG.Bar
+						elseif not (iconId ~= "4097473201" or not string.find(child.BG.Text.Text, ".", 1, true)) then
+							context.buffs().Flame = child.BG.Bar
+							context.buffs().Graph.flameheat = child.BG.Text
+						elseif iconId == "15943639398" then
+							context.buffs()["Sticker Stacker"] = true
+						elseif iconId == "1838129169" then
+							context.buffs().UnlimitedGumdrops = true
+						elseif iconId == "2652424740" then
+							context.buffs().FestiveBlessing = true
+						elseif iconId == "2060626811" then
+							context.buffs().AntChallenge = true
+						elseif iconId == "6087969886" then
+							context.buffs().CoolBreeze = true
+						elseif buffKey then
+							context.buffs().Graph[buffKey] = child.BG.Text
+						elseif materialKey then
+							context.buffs().Materials[materialKey] = true
+						elseif nectarKey then
+							context.buffs().Nectar[nectarKey] = child.BG.Bar
+						elseif child.BG.Bar.BackgroundColor3 ~= Color3.fromRGB(255, 228, 81) then
+							if child.BG.Bar.BackgroundColor3 == Color3.fromRGB(231, 248, 255) then
+								local winds = context.buffs().Winds
+								local windField = fieldByImage[image]
+								local tonumber_ = tonumber
+								local amountText = string.gsub(child.BG.Text.Text, "x", "")
+								winds[windField] = tonumber_(amountText) or 1
+							end
+						else
+							context.buffs().Fields[fieldByImage[image]] =
+								{ Text = child.BG.Text, Percent = child.BG.Bar }
+						end
+					end
+				end
+			end)
+		)
+
+		context.connections:Add(
+			"boosts2",
+			context.state().boostsgrid.ChildRemoved:Connect(function(child)
+				if child:FindFirstChild("BG") then
+					if child.BG:FindFirstChild("Icon") then
+						local image = child.BG.Icon.Image
+						local iconId = string.match(image, "%d+")
+						local buffKey = buffKeys[iconId]
+						local materialKey = materialKeys[iconId]
+						local nectarKey = nectarKeys[iconId]
+
+						if not (iconId ~= "7052520309" or not string.find(child.BG.Text.Text, "%", 1, true)) then
+							context.buffs()["Tidal Surge"] = nil
+						elseif iconId == "5144723635" then
+							context.buffs().BubbleBloat = nil
+							context.buffs().Graph.bloat = nil
+						elseif table.find(ignoredBuffIds, iconId) then
+							context.buffs().Bear = nil
+							context.buffs().Graph.bear = nil
+						elseif iconId == "5101328809" then
+							context.buffs()["Pop Star Aura"] = nil
+							context.buffs().Graph.popstar = nil
+						elseif iconId == "5101329167" then
+							context.buffs()["Scorching Star Aura"] = nil
+							context.buffs().Graph.scorchingstar = nil
+						elseif iconId == "5101329457" then
+							context.buffs()["Gummy Star Aura"] = nil
+							context.buffs().Graph.gummystar = nil
+						elseif iconId == "1472256444" then
+							context.buffs().BabyLove = nil
+							context.buffs().Graph.babylove = nil
+						elseif iconId == "8172818074" then
+							context.buffs().Precision = nil
+							context.buffs().Graph.precision = nil
+						elseif iconId == "15460474729" then
+							context.buffs().PuffBlessing = nil
+						elseif iconId == "6299503651" then
+							context.buffs().NymphBlessing = nil
+						elseif iconId == "8083443467" then
+							context.buffs().Balloon = nil
+							context.buffs().Graph.blessing = nil
+						elseif iconId == "6077286858" then
+							context.buffs().ReindeerFetch = nil
+							context.buffs().Graph.reindeerfetch = nil
+						elseif iconId == "247422112" then
+							context.buffs().PolarBear = nil
+						elseif iconId == "3809516302" or iconId == "3582501342" then
+							context.buffs().Cloud = nil
+						elseif not (iconId ~= "4097473201" or not string.find(child.BG.Text.Text, ".", 1, true)) then
+							context.buffs().Flame = nil
+							context.buffs().Graph.flameheat = nil
+						elseif iconId == "15943639398" then
+							context.buffs()["Sticker Stacker"] = nil
+						elseif iconId == "1838129169" then
+							context.buffs().UnlimitedGumdrops = nil
+						elseif iconId == "2652424740" then
+							context.buffs().FestiveBlessing = nil
+						elseif iconId == "2060626811" then
+							context.buffs().AntChallenge = nil
+						elseif iconId == "6087969886" then
+							context.buffs().CoolBreeze = nil
+						elseif buffKey then
+							context.buffs().Graph[buffKey] = nil
+						elseif materialKey then
+							context.buffs().Materials[materialKey] = nil
+						elseif nectarKey then
+							context.buffs().Nectar[nectarKey] = nil
+						elseif child.BG.Bar.BackgroundColor3 ~= Color3.fromRGB(255, 228, 81) then
+							if child.BG.Bar.BackgroundColor3 == Color3.fromRGB(231, 248, 255) then
+								context.buffs().Winds[fieldByImage[image]] = nil
+							end
+						else
+							context.buffs().Fields[fieldByImage[image]] = nil
+						end
+					end
+				end
+			end)
+		)
+
+		for _, child in ipairs(context.state().boostsgrid:GetChildren()) do
+			if child:FindFirstChild("BG") then
+				if child.BG:FindFirstChild("Icon") then
+					local image = child.BG.Icon.Image
+					local iconId = string.match(image, "%d+")
+					local buffKey = buffKeys[iconId]
+					local materialKey = materialKeys[iconId]
+					local nectarKey = nectarKeys[iconId]
+
+					if not (iconId ~= "7052520309" or not string.find(child.BG.Text.Text, "%", 1, true)) then
+						context.buffs()["Tidal Surge"] = true
+					elseif iconId == "5144723635" then
+						context.buffs().BubbleBloat = child.BG.Bar
+						context.buffs().Graph.bloat = child.BG.Text
+					elseif table.find(ignoredBuffIds, iconId) then
+						context.buffs().Bear = true
+						context.buffs().Graph.bear = child.BG.Text
+					elseif iconId == "5101328809" then
+						context.buffs()["Pop Star Aura"] = true
+						context.buffs().Graph.popstar = child.BG.Text
+					elseif iconId == "5101329167" then
+						context.buffs()["Scorching Star Aura"] = child.BG.Text
+						context.buffs().Graph.scorchingstar = child.BG.Text
+					elseif iconId == "5101329457" then
+						context.buffs()["Gummy Star Aura"] = true
+						context.buffs().Graph.gummystar = child.BG.Text
+					elseif iconId == "1472256444" then
+						context.buffs().BabyLove = true
+						context.buffs().Graph.babylove = child.BG.Text
+					elseif iconId == "8172818074" then
+						context.buffs().Precision = { Text = child.BG.Text, Percent = child.BG.Bar }
+						context.buffs().Graph.precision = child.BG.Text
+					elseif iconId == "15460474729" then
+						context.buffs().PuffBlessing = { Text = child.BG.Text, Percent = child.BG.Bar }
+					elseif iconId == "6299503651" then
+						context.buffs().NymphBlessing = { Text = child.BG.Text, Percent = child.BG.Bar }
+					elseif iconId == "8083443467" then
+						context.buffs().Balloon = { Text = child.BG.Text, Percent = child.BG.Bar }
+						context.buffs().Graph.blessing = child.BG.Text
+					elseif iconId == "6077286858" then
+						context.buffs().ReindeerFetch = { Text = child.BG.Text, Percent = child.BG.Bar }
+						context.buffs().Graph.reindeerfetch = child.BG.Text
+					elseif iconId == "247422112" then
+						context.buffs().PolarBear = child.BG.Text
+					elseif iconId == "3809516302" or iconId == "3582501342" then
+						context.buffs().Cloud = child.BG.Bar
+					elseif not (iconId ~= "4097473201" or not string.find(child.BG.Text.Text, ".", 1, true)) then
+						context.buffs().Flame = child.BG.Bar
+						context.buffs().Graph.flameheat = child.BG.Text
+					elseif iconId == "15943639398" then
+						context.buffs()["Sticker Stacker"] = true
+					elseif iconId == "1838129169" then
+						context.buffs().UnlimitedGumdrops = true
+					elseif iconId == "2652424740" then
+						context.buffs().FestiveBlessing = true
+					elseif iconId == "2060626811" then
+						context.buffs().AntChallenge = true
+					elseif iconId == "6087969886" then
+						context.buffs().CoolBreeze = true
+					elseif buffKey then
+						context.buffs().Graph[buffKey] = child.BG.Text
+					elseif materialKey then
+						context.buffs().Materials[materialKey] = true
+					elseif nectarKey then
+						context.buffs().Nectar[nectarKey] = child.BG.Bar
+					elseif child.BG.Bar.BackgroundColor3 ~= Color3.fromRGB(255, 228, 81) then
+						if child.BG.Bar.BackgroundColor3 == Color3.fromRGB(231, 248, 255) then
+							local imageField = fieldByImage[image]
+
+							if imageField then
+								local winds = context.buffs().Winds
+								local amountText = string.gsub(child.BG.Text.Text, "x", "")
+								winds[imageField] = tonumber(amountText) or 1
+							end
+						end
+					else
+						local imageField = fieldByImage[image]
+
+						if imageField then
+							context.buffs().Fields[imageField] = { Text = child.BG.Text, Percent = child.BG.Bar }
+						end
+					end
+				end
+			end
+		end
+	end
+end
+
+end
+__ratlas_modules[59] = function()
 return function(context)
 	local function getBoostedFields()
 		local boostedList = {}
@@ -40992,7 +42971,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[49] = function()
+__ratlas_modules[60] = function()
 return function(context)
 	local tokenFilter = {
 		ignored = {
@@ -41510,7 +43489,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[50] = function()
+__ratlas_modules[61] = function()
 return function(getGameApi, getLogger, getSecureCall, RunService, gameGui)
 	return {
 		blacklist = {},
@@ -41712,7 +43691,7 @@ return function(getGameApi, getLogger, getSecureCall, RunService, gameGui)
 end
 
 end
-__ratlas_modules[51] = function()
+__ratlas_modules[62] = function()
 return function(context)
 	local handleAmuletPopup, autoStarAmulet, autoMoonAmulet
 
@@ -42092,7 +44071,251 @@ return function(context)
 end
 
 end
-__ratlas_modules[52] = function()
+__ratlas_modules[63] = function()
+return function(context)
+	local skipDialog = function(dialog, v120, pickFirstOption)
+		local optionFrame = dialog.OptionFrame
+		local now = os.clock()
+
+		while not (not dialog.Visible or not (os.clock() - now < 20)) do
+			if not optionFrame.Visible then
+				local incrementDialogue = context.localPlayer.PlayerGui.Camera.Controllers.NPC.IncrementDialogue
+				context.secureCall()(incrementDialogue.Invoke, incrementDialogue)
+				context.RunService.Heartbeat:Wait()
+			else
+				context.input:pressButton(
+					pickFirstOption and optionFrame.Option1
+						or optionFrame.Option3.Visible and optionFrame.Option3
+						or optionFrame.Option2.Visible and optionFrame.Option2
+						or optionFrame.Option1,
+					true,
+					true
+				)
+			end
+		end
+	end
+
+	local closePopups = function()
+		local dialog = context.gameGui.Dialog
+		local beeStats = context.localPlayer.PlayerGui.ScreenGui.BeeStats
+		local beePopUp = context.localPlayer.PlayerGui.ScreenGui.BeePopUp
+		local windShrineGui = context.localPlayer.PlayerGui.ScreenGui.WindShrineGui
+		local questionBox = context.localPlayer.PlayerGui.ScreenGui.QuestionBox
+		local quantityBox = context.localPlayer.PlayerGui.ScreenGui.QuantityBox
+
+		if dialog.Visible then
+			skipDialog(dialog)
+		end
+
+		if windShrineGui.Visible then
+			local cancelButton = windShrineGui.Box.CancelButton
+
+			while windShrineGui.Visible do
+				context.input:pressButton(cancelButton, true, true)
+			end
+
+			local now = os.clock()
+
+			while not dialog.Visible and os.clock() - now < 2 do
+				context.RunService.Heartbeat:Wait()
+			end
+
+			if dialog.Visible then
+				skipDialog(dialog)
+			end
+		end
+
+		if questionBox.Visible then
+			local noButton = questionBox.Box.NoButton
+
+			while questionBox.Visible do
+				context.input:pressButton(noButton, true, true)
+			end
+		end
+
+		if quantityBox.Visible then
+			local cancelButton = quantityBox.Box.CancelButton
+
+			while quantityBox.Visible do
+				context.input:pressButton(cancelButton, true, true)
+			end
+		end
+
+		if beeStats.Visible then
+			context.secureCall()(require(context.ReplicatedStorage.Gui.BeeInspector).Close)
+
+			while not (not beeStats.Visible or not (beeStats.AbsoluteSize.X > 10)) do
+				context.RunService.Heartbeat:Wait()
+			end
+		end
+
+		if beePopUp.Visible then
+			context.secureCall()(require(context.ReplicatedStorage.Gui.BeePopUp).Close)
+
+			while not (not beePopUp.Visible or not (beePopUp.AbsoluteSize.X > 10)) do
+				context.RunService.Heartbeat:Wait()
+			end
+		end
+
+		if context.localPlayer.PlayerGui.ScreenGui.RewardsPopUp.Visible then
+			context.handleAmuletPopup()
+		end
+
+		local minigameLayer = context.gameGui.MinigameLayer
+
+		if context.buffs().AntChallenge then
+			context.getHumanoid().Health = 0
+			context.localPlayer.CharacterAdded:Wait()
+			task.wait(1)
+		end
+
+		if minigameLayer.Visible then
+			for _, child in ipairs(minigameLayer:GetChildren()) do
+				local GuiGrid = child:FindFirstChild("GuiGrid")
+
+				if
+					not (
+						not GuiGrid
+						or child.Position.Y.Scale == 1
+						or not child:FindFirstChild("ChancesFrame")
+						or child.ChancesFrame.CountLabel.Text == "0"
+					)
+				then
+					for _, child2 in ipairs(GuiGrid:GetChildren()) do
+						if child2:FindFirstChild("MemoryMatchGuiSlot") then
+							context.memoryMatch:Do(child, child2, child2:GetChildren())
+							break
+						end
+					end
+				end
+			end
+		end
+	end
+
+	return skipDialog, closePopups
+end
+
+end
+__ratlas_modules[64] = function()
+return function(context)
+	local function claimHiveSlot(slotIndex)
+		local hive = workspace.Honeycombs:FindFirstChild("Hive" .. slotIndex)
+
+		if not (not hive or hive.Owner.Value) then
+			for i = 1, 4 do
+				if pcall(context.goTo, hive.patharrow.Base.Position, "Hive") then
+					break
+				end
+
+				if i ~= 4 then
+					continue
+				end
+				return
+			end
+
+			if context.input:pressActivateButton() == "Claim Hive" then
+				context.input:pressActivateButton(true)
+				local now = os.clock()
+
+				while not context.localPlayer:FindFirstChild("Honeycomb") and os.clock() - now < 2 do
+					context.RunService.Heartbeat:Wait()
+				end
+			end
+		end
+	end
+
+	local claimHive = function()
+		if _G.disablehive then
+			context.state().bees = 35
+			return
+		end
+
+		while not context.localPlayer:FindFirstChild("Honeycomb") and context.cfg() do
+			if not context.RunService.Heartbeat:Wait() then
+				break
+			end
+
+			if not _G.hive then
+				for i = 6, 1, -1 do
+					if not context.localPlayer:FindFirstChild("Honeycomb") then
+						claimHiveSlot(i)
+						continue
+					end
+					break
+				end
+			else
+				claimHiveSlot(_G.hive)
+
+				if not context.localPlayer:FindFirstChild("Honeycomb") then
+					for i = 1, 6 do
+						if not context.localPlayer:FindFirstChild("Honeycomb") then
+							claimHiveSlot(i)
+							continue
+						end
+						break
+					end
+				end
+			end
+		end
+
+		while context.localPlayer.SpawnPos.Value.Position.Y < 0 do
+			context.RunService.Heartbeat:Wait()
+		end
+
+		if not context.cfg() then
+			return
+		end
+		context.state().hive = context.localPlayer.Honeycomb.Value
+		local gates = workspace.Gates
+		local gate35 = gates:FindFirstChild("35 Bee Gate")
+		local gate30 = gates:FindFirstChild("30 Bee Gate")
+		local gate25 = gates:FindFirstChild("25 Bee Gate")
+		local gate20 = gates:FindFirstChild("20 Bee Gate")
+		local gate15 = gates:FindFirstChild("15 Bee Gate")
+		local gate10 = gates:FindFirstChild("10 Bee Gate")
+		local gate5 = gates:FindFirstChild("5 Bee Gate")
+		local DapperShop = gates:FindFirstChild("Dapper Shop")
+		local BlueHQGate = gates:FindFirstChild("Blue HQ Gate")
+		local RedHQGate = gates:FindFirstChild("Red HQ Gate")
+
+		if not (not DapperShop or DapperShop.Door.CanCollide) then
+			context.state().dapper = true
+		end
+
+		if not (not BlueHQGate or BlueHQGate.Door.CanCollide) then
+			context.state().bluehq = true
+		end
+
+		if not (not RedHQGate or RedHQGate.Door.CanCollide) then
+			context.state().redhq = true
+		end
+
+		if not (not gate35 or gate35.Door.CanCollide) then
+			context.state().bees = 35
+		elseif not (not gate30 or gate30.Door.CanCollide) then
+			context.state().bees = 30
+		elseif not (not gate25 or gate25.Door.CanCollide) then
+			context.state().bees = 25
+		elseif not (not gate20 or gate20.Door.CanCollide) then
+			context.state().bees = 20
+		elseif not (not gate15 or gate15.Door.CanCollide) then
+			context.state().bees = 15
+		elseif not gate10 or gate10.Door.CanCollide then
+			if not gate5 or gate5.Door.CanCollide then
+				context.state().bees = 0
+			else
+				context.state().bees = 5
+			end
+		else
+			context.state().bees = 10
+		end
+	end
+
+	return claimHive
+end
+
+end
+__ratlas_modules[65] = function()
 return function(context)
 	local autoGiftedBasic, autoMutations, autoRoyalJelly
 
@@ -42631,7 +44854,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[53] = function()
+__ratlas_modules[66] = function()
 return function(context)
 	local discord = context.discord
 	local reportStatus
@@ -44604,7 +46827,218 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 end
 
 end
-__ratlas_modules[54] = function()
+__ratlas_modules[67] = function()
+return function(context)
+	local getTimer = context.getTimer
+	local setTimer = context.setTimer
+	local controls = context.controls
+	local reportStatus = context.reportStatus
+	local goTo = context.goTo
+	local input = context.input
+
+	local function stickerPrinter(name)
+		if not getTimer(name) then
+			local printerTime = context.gameApi():Cache({ "SystemTimes", "StickerPrinter" })
+			if not (not printerTime or not (workspace:GetServerTimeNow() - printerTime <= 3600)) then
+				setTimer(name, os.time() + (3600 - (workspace:GetServerTimeNow() - printerTime)))
+				return
+			end
+		end
+
+		local selectedCount = 0
+		local eggType = nil
+
+		if context.cfg().toys.printereggs then
+			for k in pairs(context.cfg().toys.printereggs) do
+				selectedCount += 1
+			end
+		end
+
+		if selectedCount == 0 then
+			controls["Auto Sticker Printer"].Set(false)
+			context.ui().Notify("Auto Sticker Printer", "No egg types selected")
+			return
+		end
+
+		local inventoryItems = context.inventory():Fetch()
+
+		for k in pairs(context.cfg().toys.printereggs) do
+			if inventoryItems[k] then
+				eggType = k
+				break
+			end
+		end
+
+		if not eggType then
+			setTimer(name, os.time() + 300)
+			return
+		end
+		reportStatus(3)
+		context.logger().log("Doing Sticker Printer (" .. eggType .. ")")
+		goTo(workspace.Toys[name].Platform.Position, name)
+		context.gameApi():Event("StickerPrinterActivate", eggType)
+		task.wait(0.5)
+		setTimer(name, os.time() + 3608)
+		task.wait(8)
+		input:closeEggMenu()
+	end
+
+	return stickerPrinter
+end
+
+end
+__ratlas_modules[68] = function()
+return function(context)
+	local controls = context.controls
+	local reportStatus = context.reportStatus
+	local goTo = context.goTo
+
+	local useToyTimed
+
+	useToyTimed = function(label)
+		local ok = not context.toyUse().time[label]
+
+		if not ok then
+			local lastUse = context.toyUse().time[label]
+			ok = not (os.clock() - lastUse < 300)
+		end
+
+		if ok then
+			if context.cfg().toys.stackmethod ~= "Tickets" or context.inventory():Has({ Ticket = 25 }) then
+				if context.cfg().toys.stackmethod ~= "Stickers" then
+					reportStatus(3)
+					context.logger().log("Doing Sticker Stacker")
+					goTo(workspace.Toys[label].Platform.Position, label)
+					context.toyUse().time[label] = os.clock()
+					context.gameApi():Event("StickerStackActivate", "Tickets")
+				else
+					local selectedCount = 0
+
+					if context.cfg().toys.stackselect then
+						for k in pairs(context.cfg().toys.stackselect) do
+							selectedCount += 1
+						end
+					end
+
+					if selectedCount == 0 then
+						controls["Auto Sticker Stacker"].Set(false)
+						context.ui().Notify("Auto Sticker Stacker", "No stickers selected")
+						return
+					end
+
+					local stickerFile = nil
+					local stickerName = nil
+					local donatableFiles = context.secureCall()(
+						context.gameApi().StickerStack.GetDonatableStickerFiles,
+						context.gameApi():Cache()
+					)
+					if not donatableFiles then
+						context.toyUse().time[label] = os.clock()
+						return
+					end
+
+					for _, file in ipairs(donatableFiles) do
+						local typeName = context.secureCall()(file.GetTypeName, file)
+
+						if typeName then
+							if not string.find(typeName, "Star Sign") then
+								if not string.find(typeName, "Cub Skin") then
+									if context.cfg().toys.stackselect[typeName] then
+										stickerName = typeName
+										stickerFile = file
+										break
+									end
+								end
+							end
+						end
+					end
+
+					if not stickerFile then
+						context.toyUse().time[label] = os.clock()
+						return
+					end
+					reportStatus(3)
+					context.logger().log("Doing Sticker Stacker (" .. stickerName .. ")")
+					goTo(workspace.Toys[label].Platform.Position, label)
+					context.toyUse().time[label] = os.clock()
+					context.gameApi():Event("StickerStackActivate", stickerFile)
+				end
+
+				return
+			end
+		end
+	end
+
+	return useToyTimed
+end
+
+end
+__ratlas_modules[69] = function()
+return function(context)
+	local controls = context.controls
+
+	local function discardStickers()
+		local selectedCount = 0
+
+		if context.cfg().toys.discardselect then
+			for k in pairs(context.cfg().toys.discardselect) do
+				selectedCount += 1
+			end
+		end
+
+		if selectedCount == 0 then
+			controls["Auto Delete Stickers"].Set(false)
+			context.ui().Notify("Auto Delete Stickers", "No stickers selected")
+			return
+		end
+
+		context.inventory().time.discardstickers = os.clock()
+		local Stickers = context.gameApi():Cache("Stickers")
+
+		for _, sticker in ipairs(Stickers.Book) do
+			local stickerName = context.secureCall()(sticker.GetTypeName, sticker)
+
+			if
+				not (
+					not stickerName
+					or not (
+						not string.find(stickerName, "Star Sign")
+						and not string.find(stickerName, "Cub Skin")
+						and context.cfg().toys.discardselect[stickerName]
+					)
+				)
+			then
+				context.logger().log("Discarding", stickerName)
+				context.gameApi():Event("StickerDiscard", sticker)
+				task.wait(0.25)
+			end
+		end
+
+		for _, sticker in ipairs(Stickers.Inbox) do
+			local stickerName = context.secureCall()(sticker.GetTypeName, sticker)
+
+			if
+				not (
+					not stickerName
+					or not (
+						not string.find(stickerName, "Star Sign")
+						and not string.find(stickerName, "Cub Skin")
+						and context.cfg().toys.discardselect[stickerName]
+					)
+				)
+			then
+				context.logger().log("Discarding", stickerName)
+				context.gameApi():Event("StickerDiscard", sticker)
+				task.wait(0.25)
+			end
+		end
+	end
+
+	return discardStickers
+end
+
+end
+__ratlas_modules[70] = function()
 return function(farmState, context)
 	local function clearSprinklers()
 		farmState.field = nil
@@ -44743,7 +47177,7 @@ return function(farmState, context)
 end
 
 end
-__ratlas_modules[55] = function()
+__ratlas_modules[71] = function()
 return function(context)
 	local questTasks = context.questTasks
 	local threads = context.threads
@@ -44949,7 +47383,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[56] = function()
+__ratlas_modules[72] = function()
 return function()
 	local tokenPriority = {
 		autofarm = {
@@ -45043,7 +47477,7 @@ return function()
 end
 
 end
-__ratlas_modules[57] = function()
+__ratlas_modules[73] = function()
 return function(getConfig, getTracked, getCurrentField, getHumanoid, getFieldAt, isPathClear, distanceTo, lobByIcon)
 	return function(opts)
 		if
@@ -45109,13 +47543,38 @@ return function(getConfig, getTracked, getCurrentField, getHumanoid, getFieldAt,
 end
 
 end
-__ratlas_modules[58] = function()
+__ratlas_modules[74] = function()
 return function(context)
-	local canReachBubble = __ratlas_require(59)(context)
-	local pickFlameCluster = __ratlas_require(60)(context)
-	local pickOrdinary = __ratlas_require(61)(context, pickFlameCluster, canReachBubble)
+	local canReachBubble = __ratlas_require(75)(context)
+	local pickFlameCluster = __ratlas_require(76)(context)
+	local pickOrdinary = __ratlas_require(77)(context, pickFlameCluster, canReachBubble)
+	local pickPrecise = __ratlas_require(78)(context)
+	local pickShower = __ratlas_require(79)(context)
+	local pickPetal = __ratlas_require(80)(context)
+	local pickBloom = __ratlas_require(81)(context)
+	local pickCoconut = __ratlas_require(82)(context)
+	local pickPuppyBall = __ratlas_require(83)(context)
+	local pickDigitalMorphs, pickDigitalMorphsFinal = __ratlas_require(84)(context)
+	local pickDigitalTokens, pickDigitalTokensFinal = __ratlas_require(85)(context)
+	local pickLootMode = __ratlas_require(86)(context, pickOrdinary, pickFlameCluster, canReachBubble)
+	local targets = {
+		precise = pickPrecise,
+		shower = pickShower,
+		petal = pickPetal,
+		bloom = pickBloom,
+		coconut = pickCoconut,
+		puppyBall = pickPuppyBall,
+		digitalMorphs = pickDigitalMorphs,
+		digitalTokens = pickDigitalTokens,
+		digitalMorphsFinal = pickDigitalMorphsFinal,
+		digitalTokensFinal = pickDigitalTokensFinal,
+	}
+	local pickActiveCombo = __ratlas_require(87)(context, targets, pickFlameCluster, canReachBubble)
+	local pickRegular =
+		__ratlas_require(88)(context, targets, pickOrdinary, pickFlameCluster, canReachBubble)
+	local pickComboSearch = __ratlas_require(89)(context, targets, pickFlameCluster, canReachBubble)
 
-	local function pickTargetLegacy(opts, view)
+	local function pickBaseTarget(opts, view)
 		local tracked = view or context.tracked()
 		local fallbackToken = nil
 		local bestToken = nil
@@ -45158,370 +47617,1269 @@ return function(context)
 			end
 		end
 
-		local linkDistance, tokenIsCached, icon, tokenDistance, buffName, buffTimeLeft, buffTile, timerStart, timerDur, scale, cloudDistance, fuzzDistance, bubbleDistance, flameClusters, bestCluster, flameIsObject, joinedCluster, scorchingStacks, scale2, leafDistance
-
 		if not (not flameOverride and not opts.loot) then
-			if not opts.combo then
-				return pickOrdinary(opts, tracked, autofarm, bestToken, fallbackToken, bestTarget)
-			end
+			return pickLootMode(opts, tracked, autofarm, bestToken, fallbackToken, bestTarget)
+		end
 
-			local comboamount = autofarm.comboamount
-			local comboamount2 = tracked.comboamount
+		local preciseCount = 0
+		local bestPrecise = nil
+		local scorchingStarAura = autofarm.autoscorchingstar and context.buffs()["Scorching Star Aura"]
+		local standInPrecise = context.cfg().convert.standInPrecise
+			and context.localPlayer.CoreStats.Pollen.Value / context.localPlayer.CoreStats.Capacity.Value * 100
+				>= context.cfg().convert.standInPreciseAt
+		local bestBloom
 
-			if not (comboamount == 0 or not comboamount2) then
+		if not autofarm.farmcombococonuts then
+			return pickRegular(
+				opts,
+				view,
+				tracked,
+				autofarm,
+				bestToken,
+				fallbackToken,
+				bestTarget,
+				preciseCount,
+				bestPrecise,
+				scorchingStarAura,
+				standInPrecise,
+				bestBloom
+			)
+		end
+
+		local comboamount = autofarm.comboamount
+		local comboamount2 = tracked.comboamount
+
+		if comboamount ~= 0 then
+			if comboamount2 then
 				local time = comboamount2.time
 
 				if not (os.clock() - time > 30 or comboamount2.amount < comboamount) then
-					for k in pairs(tracked.tokenlink) do
-						if not opts.checkheight or math.abs(k.Position.Y - context.getRootPart().Position.Y) < 6 then
-							if not opts.ignorefield or context.getFieldAt(k.Position) then
-								if opts.ignorefield then
-									continue
-								end
+					return pickActiveCombo(
+						opts,
+						view,
+						tracked,
+						autofarm,
+						bestToken,
+						fallbackToken,
+						bestTarget,
+						preciseCount,
+						bestPrecise,
+						scorchingStarAura,
+						standInPrecise,
+						bestBloom
+					)
+				end
+			end
+		end
 
-								if context.getFieldAt(k.Position) ~= context.currentField() then
-									continue
-								end
-							end
+		return pickComboSearch(
+			opts,
+			view,
+			tracked,
+			autofarm,
+			bestToken,
+			fallbackToken,
+			bestTarget,
+			preciseCount,
+			bestPrecise,
+			scorchingStarAura,
+			standInPrecise,
+			bestBloom,
+			comboamount
+		)
+	end
+	return pickBaseTarget
+end
 
-							if not opts.avoid or not context.isPathClear(k.Position, opts.avoid) then
-								linkDistance = context.distanceTo(k.Position, true)
+end
+__ratlas_modules[75] = function()
+return function(context)
+	return function(bubble, distance)
+		if bubble.Name ~= true or not bubble.End then
+			return true
+		end
 
-								if not bestToken or linkDistance < bestToken.d then
-									bestToken = { d = linkDistance, v = k }
-								end
+		local remaining = bubble.End - os.clock()
+		local travel = math.max(distance - 8.5, 0)
+		if travel == 0 then
+			return remaining >= 0
+		end
+
+		local speed = context.getHumanoid().WalkSpeed
+		return speed > 0 and remaining >= travel / speed
+	end
+end
+
+end
+__ratlas_modules[76] = function()
+return function(context)
+	return function(opts, tracked)
+		local flameClusters = {}
+		local bestCluster
+
+		for k, flame in pairs(tracked.flames) do
+			local flameIsObject = type(flame) ~= "number"
+
+			if flameIsObject then
+				k = flame
+			end
+
+			if
+				(
+					not flameIsObject
+						and not (not k:FindFirstChild("PF") or not (k.PF.Size.Keypoints[1].Value > 1.4))
+					or not (not flameIsObject or not (k.Size > 1.4))
+				)
+				and (not opts.range or (opts.origin - k.Position).magnitude < opts.range)
+				and not (
+					(not opts.ignorefield or context.getFieldAt(k.Position))
+						and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
+					or not (not opts.avoid or not context.isPathClear(k.Position, opts.avoid))
+				)
+			then
+				local joinedCluster
+
+				for k2, cluster in pairs(flameClusters) do
+					if (cluster[1].Position - k.Position).magnitude < 15 then
+						table.insert(flameClusters[k2], k)
+						joinedCluster = true
+						break
+					end
+				end
+
+				if not joinedCluster then
+					table.insert(flameClusters, { k })
+				end
+			else
+				tracked.flames[k] = nil
+				tracked.flames[k.Position] = nil
+			end
+		end
+
+		for _, cluster in pairs(flameClusters) do
+			if not bestCluster or bestCluster[2] < #cluster then
+				bestCluster = { cluster[1], #cluster }
+			end
+		end
+
+		if bestCluster then
+			return "Flame", bestCluster[1]
+		end
+	end
+end
+
+end
+__ratlas_modules[77] = function()
+return function(context, pickFlameCluster, canReachBubble)
+	return function(opts, tracked, autofarm, bestToken, fallbackToken, bestTarget)
+		local linkDistance, tokenIsCached, icon, tokenDistance, buffName, buffTimeLeft, buffTile, timerStart, timerDur, scale, cloudDistance, fuzzDistance, bubbleDistance, flameClusters, bestCluster, flameIsObject, joinedCluster, scorchingStacks, scale2, leafDistance
+
+		for k in pairs(tracked.tokenlink) do
+			if not opts.checkheight or math.abs(k.Position.Y - context.getRootPart().Position.Y) < 6 then
+				if not opts.ignorefield or context.getFieldAt(k.Position) then
+					if opts.ignorefield then
+						continue
+					end
+
+					if context.getFieldAt(k.Position) ~= context.currentField() then
+						continue
+					end
+				end
+
+				if not opts.avoid or not context.isPathClear(k.Position, opts.avoid) then
+					linkDistance = context.distanceTo(k.Position, true)
+
+					if not bestToken or linkDistance < bestToken.d then
+						bestToken = { d = linkDistance, v = k }
+					end
+				end
+			end
+		end
+
+		if bestToken then
+			return "Token", bestToken.v
+		end
+
+		for k in pairs(tracked.tokens) do
+			tokenIsCached = k.Name == true
+			icon = tokenIsCached and k.Icon or k.FrontDecal.Texture
+
+			if
+				not (
+					not opts.loot2
+						and not (not autofarm.ignorehoneytokens and not opts.loot or not (icon == "rbxassetid://1472135114" or icon == "rbxassetid://2028574353"))
+					or not (
+						(not opts.checkheight or math.abs(k.Position.Y - context.getRootPart().Position.Y) < 6)
+						and not (
+							(not opts.ignorefield or context.getFieldAt(k.Position))
+								and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
+							or not (not opts.avoid or not context.isPathClear(k.Position, opts.avoid))
+						)
+					)
+				)
+			then
+				tokenDistance = context.distanceTo(k.Position, true)
+
+				if
+					not opts.ignoreprio
+					and (not bestToken or tokenDistance < bestToken.d)
+					and not (
+						(not tokenIsCached or not k.Rainbow)
+						and not (
+							not tokenIsCached and k:FindFirstChild("Spots")
+							or not (
+								(not opts.loot or not context.tokenPriority.sprout[string.match(icon, "%d+")])
+								and not (not opts.loot and context.tokenPriority.autofarm[string.match(icon, "%d+")])
+							)
+						)
+					)
+				then
+					bestToken = { d = tokenDistance, v = k }
+				elseif not opts.range or (opts.origin - k.Position).magnitude < opts.range then
+					buffName = context.buffNames[icon]
+					buffTimeLeft = nil
+
+					if buffName then
+						buffTile = context.secureCall()(context.gameApi().BuffTile, buffName)
+
+						if buffTile then
+							timerStart = buffTile.TimerStart
+							timerDur = buffTile.TimerDur
+							buffTimeLeft = (buffTile.TimerDur - (os.time() - timerStart)) / timerDur
+						end
+					end
+
+					if
+						(
+							not fallbackToken
+							or not (
+								(
+									not buffTimeLeft
+									or not (not fallbackToken.timeleft or buffTimeLeft < fallbackToken.timeleft)
+								)
+								and not (not fallbackToken.timeleft and tokenDistance < fallbackToken.d)
+							)
+						)
+						and not (
+							not opts.loot
+							and not opts.skipoverlap
+							and not (
+								not context.cfg().autofarm.farmballoons2 and not context.cfg().autofarm.farmmarks
+								or context.questTasks:check(k.Position)
+							)
+						)
+					then
+						fallbackToken = { d = tokenDistance, v = k, timeleft = buffTimeLeft }
+					end
+				end
+			end
+		end
+
+		if bestToken then
+			return "Token", bestToken.v
+		end
+
+		if not opts.loot then
+			if autofarm.farmclouds then
+				scale = context.buffs().Cloud and context.buffs().Cloud.Size.Y.Scale or 0
+
+				if scale < 0.25 then
+					for k in pairs(tracked.clouds) do
+						if
+							not (
+								(not opts.ignorefield or context.getFieldAt(k.Plane.Position))
+									and not (not opts.ignorefield and context.getFieldAt(k.Plane.Position) == context.currentField())
+								or not (not opts.avoid or not context.isPathClear(k.Plane.Position, opts.avoid))
+							)
+						then
+							cloudDistance = context.distanceTo(k.Plane.Position, true)
+
+							if not bestTarget or cloudDistance < bestTarget.d then
+								bestTarget = { d = cloudDistance, v = k.Plane }
 							end
 						end
 					end
 
-					if bestToken then
-						return "Token", bestToken.v
+					if bestTarget then
+						return "Cloud", bestTarget.v
+					end
+				end
+			end
+
+			if autofarm.farmfuzzbombs then
+				for k in pairs(tracked.fuzzbombs) do
+					if
+						not (
+							not k:FindFirstChild("Plane")
+							or not (
+								(not opts.range or (opts.origin - k.Plane.Position).magnitude < opts.range)
+								and not (
+									(not opts.ignorefield or context.getFieldAt(k.Plane.Position))
+										and not (not opts.ignorefield and context.getFieldAt(k.Plane.Position) == context.currentField())
+									or not (not opts.avoid or not context.isPathClear(k.Plane.Position, opts.avoid))
+								)
+							)
+						)
+					then
+						fuzzDistance = context.distanceTo(k.Plane.Position, true)
+
+						if not bestTarget or fuzzDistance < bestTarget.d then
+							bestTarget = { d = fuzzDistance, v = k.Plane }
+						end
+					end
+				end
+
+				if bestTarget then
+					return "Fuzz", bestTarget.v
+				end
+			end
+
+			if
+				not (
+					not autofarm.farmbubbles
+					and (
+						not autofarm.autopopstar
+						or not context.buffs()["Pop Star Aura"] and not context.buffs()["Tidal Surge"]
+					)
+				)
+			then
+				for k, bubble in pairs(tracked.bubbles) do
+					if type(k) == "number" then
+						k = bubble
 					end
 
-					for k in pairs(tracked.tokens) do
-						tokenIsCached = k.Name == true
-						icon = tokenIsCached and k.Icon or k.FrontDecal.Texture
+					if not opts.range or (opts.origin - k.Position).magnitude < opts.range then
+						if not opts.ignorefield or context.getFieldAt(k.Position) then
+							if opts.ignorefield then
+								continue
+							end
 
-						if
-							not (
-								not opts.loot2
-									and not (not autofarm.ignorehoneytokens and not opts.loot or not (icon == "rbxassetid://1472135114" or icon == "rbxassetid://2028574353"))
-								or not (
+							if context.getFieldAt(k.Position) ~= context.currentField() then
+								continue
+							end
+						end
+
+						if not opts.avoid or not context.isPathClear(k.Position, opts.avoid) then
+							bubbleDistance = context.distanceTo(k.Position, true)
+
+							if
+								canReachBubble(k, bubbleDistance) and (not bestTarget or bubbleDistance < bestTarget.d)
+							then
+								bestTarget = { d = bubbleDistance, v = k }
+							end
+						end
+					end
+				end
+
+				if bestTarget then
+					return "Bubble", bestTarget.v
+				end
+			end
+
+			if autofarm.farmfires then
+				scale2 = context.buffs().Flame and context.buffs().Flame.Size.Y.Scale or 0
+
+				if scale2 < 0.85 then
+					local flameKind, flameTarget = pickFlameCluster(opts, tracked)
+					if flameKind then
+						return flameKind, flameTarget
+					end
+				elseif not (not autofarm.autoscorchingstar or not context.buffs()["Scorching Star Aura"]) then
+					if context.cfg().autofarm.scorchingscore == 0 then
+						local flameKind, flameTarget = pickFlameCluster(opts, tracked)
+						if flameKind then
+							return flameKind, flameTarget
+						end
+					else
+						scorchingStacks = tonumber(string.match(context.buffs()["Scorching Star Aura"].Text, "%d+"))
+							or 0
+
+						if scorchingStacks < context.cfg().autofarm.scorchingscore then
+							flameClusters = {}
+							bestCluster = nil
+
+							for k, flame in pairs(tracked.flames) do
+								flameIsObject = type(flame) ~= "number"
+
+								if flameIsObject then
+									k = flame
+								end
+
+								if
 									(
-										not opts.checkheight
-										or math.abs(k.Position.Y - context.getRootPart().Position.Y) < 6
+										not flameIsObject
+											and not (not k:FindFirstChild("PF") or not (k.PF.Size.Keypoints[1].Value > 1.4))
+										or not (not flameIsObject or not (k.Size > 1.4))
 									)
+									and (not opts.range or (opts.origin - k.Position).magnitude < opts.range)
 									and not (
 										(not opts.ignorefield or context.getFieldAt(k.Position))
 											and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
 										or not (not opts.avoid or not context.isPathClear(k.Position, opts.avoid))
 									)
-								)
-							)
-						then
-							tokenDistance = context.distanceTo(k.Position, true)
-
-							if
-								not opts.ignoreprio
-								and (not bestToken or tokenDistance < bestToken.d)
-								and not (
-									(not tokenIsCached or not k.Rainbow)
-									and not (
-										not tokenIsCached and k:FindFirstChild("Spots")
-										or not (
-											(
-												not opts.loot
-												or not context.tokenPriority.sprout[string.match(icon, "%d+")]
-											)
-											and not (
-												not opts.loot
-												and context.tokenPriority.autofarm[string.match(icon, "%d+")]
-											)
-										)
-									)
-								)
-							then
-								bestToken = { d = tokenDistance, v = k }
-							elseif not opts.range or (opts.origin - k.Position).magnitude < opts.range then
-								buffName = context.buffNames[icon]
-								buffTimeLeft = nil
-
-								if buffName then
-									buffTile = context.secureCall()(context.gameApi().BuffTile, buffName)
-
-									if buffTile then
-										timerStart = buffTile.TimerStart
-										timerDur = buffTile.TimerDur
-										buffTimeLeft = (buffTile.TimerDur - (os.time() - timerStart)) / timerDur
-									end
-								end
-
-								if
-									(
-										not fallbackToken
-										or not (
-											(
-												not buffTimeLeft
-												or not (
-													not fallbackToken.timeleft
-													or buffTimeLeft < fallbackToken.timeleft
-												)
-											)
-											and not (not fallbackToken.timeleft and tokenDistance < fallbackToken.d)
-										)
-									)
-									and not (
-										not opts.loot
-										and not opts.skipoverlap
-										and not (
-											not context.cfg().autofarm.farmballoons2
-												and not context.cfg().autofarm.farmmarks
-											or context.questTasks:check(k.Position)
-										)
-									)
 								then
-									fallbackToken = { d = tokenDistance, v = k, timeleft = buffTimeLeft }
-								end
-							end
-						end
-					end
+									joinedCluster = nil
 
-					if bestToken then
-						return "Token", bestToken.v
-					end
-
-					if not opts.loot then
-						if autofarm.farmclouds then
-							scale = context.buffs().Cloud and context.buffs().Cloud.Size.Y.Scale or 0
-
-							if scale < 0.25 then
-								for k in pairs(tracked.clouds) do
-									if
-										not (
-											(not opts.ignorefield or context.getFieldAt(k.Plane.Position))
-												and not (not opts.ignorefield and context.getFieldAt(k.Plane.Position) == context.currentField())
-											or not (
-												not opts.avoid or not context.isPathClear(k.Plane.Position, opts.avoid)
-											)
-										)
-									then
-										cloudDistance = context.distanceTo(k.Plane.Position, true)
-
-										if not bestTarget or cloudDistance < bestTarget.d then
-											bestTarget = { d = cloudDistance, v = k.Plane }
+									for k2, cluster in pairs(flameClusters) do
+										if (cluster[1].Position - k.Position).magnitude < 15 then
+											table.insert(flameClusters[k2], k)
+											joinedCluster = true
+											break
 										end
 									end
-								end
 
-								if bestTarget then
-									return "Cloud", bestTarget.v
+									if not joinedCluster then
+										table.insert(flameClusters, { k })
+									end
+								else
+									tracked.flames[k] = nil
+									tracked.flames[k.Position] = nil
+								end
+							end
+
+							for _, cluster in pairs(flameClusters) do
+								if not bestCluster or bestCluster[2] < #cluster then
+									bestCluster = { cluster[1], #cluster }
+								end
+							end
+
+							if bestCluster then
+								return "Flame", bestCluster[1]
+							end
+						end
+					end
+				end
+			elseif not (not autofarm.autoscorchingstar or not context.buffs()["Scorching Star Aura"]) then
+				if context.cfg().autofarm.scorchingscore == 0 then
+					local flameKind, flameTarget = pickFlameCluster(opts, tracked)
+					if flameKind then
+						return flameKind, flameTarget
+					end
+				else
+					scorchingStacks = tonumber(string.match(context.buffs()["Scorching Star Aura"].Text, "%d+")) or 0
+
+					if scorchingStacks < context.cfg().autofarm.scorchingscore then
+						local flameKind, flameTarget = pickFlameCluster(opts, tracked)
+						if flameKind then
+							return flameKind, flameTarget
+						end
+					end
+				end
+			end
+
+			if autofarm.farmtriangulate then
+				for k in pairs(tracked.triangulate) do
+					if
+						(not opts.range or (opts.origin - k.Position).magnitude < opts.range)
+						and not (
+							(not opts.ignorefield or context.getFieldAt(k.Position))
+								and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
+							or not (not opts.avoid or not context.isPathClear(k.Position, opts.avoid))
+						)
+					then
+						return "Triangulate"
+					end
+				end
+			end
+		end
+
+		if fallbackToken then
+			return "Token", fallbackToken.v
+		end
+
+		if not opts.loot and autofarm.farmleaves then
+			for k in pairs(tracked.leaves) do
+				if
+					(not opts.range or (opts.origin - k.Position).magnitude < opts.range)
+					and not (
+						(not opts.ignorefield or context.getFieldAt(k.Position))
+							and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
+						or not (not opts.avoid or not context.isPathClear(k.Position, opts.avoid))
+					)
+				then
+					leafDistance = context.distanceTo(k.Position, true)
+
+					if not bestTarget or leafDistance < bestTarget.d then
+						bestTarget = { d = leafDistance, v = k }
+					end
+				end
+			end
+
+			if bestTarget then
+				return "Leaf", bestTarget.v
+			end
+		end
+
+		return
+	end
+end
+
+end
+__ratlas_modules[78] = function()
+return function(context)
+	return function(opts, tracked, autofarm, preciseCount, bestPrecise, scorchingStarAura, standInPrecise)
+		local precision, preciseMarkActive, preciseMarkCount, name, isPurpleMark, preciseKind, preciseDistance, precise2Kind, ownGroup, otherMark, sameGroupMark, precise2Distance
+
+		if not (not standInPrecise and not autofarm.farmprecise and not autofarm.farmprecisemark) then
+			precision = context.buffs().Precision
+			preciseMarkActive = autofarm.farmprecisemark
+				and precision
+				and precision.Text.Text == "x10"
+				and precision.Percent.Size.Y.Scale > 0.5
+			preciseMarkCount = 0
+
+			if scorchingStarAura then
+				for k in pairs(tracked.precisemark) do
+					preciseMarkCount += 1
+				end
+
+				if preciseMarkCount < 3 then
+					scorchingStarAura = false
+				end
+			end
+
+			if not context.state().precise then
+				for k in pairs(tracked.precise) do
+					preciseCount += 1
+					name = k.BrickColor.Name
+
+					if not (name == "Flint" or context.touchedMarks[k]) then
+						isPurpleMark = name == "Alder"
+						preciseKind = standInPrecise and "Precise Convert"
+							or isPurpleMark and preciseMarkActive and not scorchingStarAura and "Precise Purple"
+							or (not preciseMarkActive or scorchingStarAura) and "Precise"
+
+						if
+							(not preciseKind or preciseKind == "Precise")
+							and not isPurpleMark
+							and not (not preciseMarkActive or scorchingStarAura)
+						then
+							if not opts.avoid then
+								opts.avoid = {}
+							end
+
+							opts.avoid[k] = 7
+						end
+
+						if preciseKind then
+							if
+								not (
+									(not opts.ignorefield or context.getFieldAt(k.Position))
+										and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
+									or not (not opts.avoid or not context.isPathClear(k.Position, opts.avoid))
+								)
+							then
+								preciseDistance = context.distanceTo(k.Position, true)
+
+								if not bestPrecise or preciseDistance < bestPrecise.d then
+									bestPrecise = { name = preciseKind, d = preciseDistance, v = k }
 								end
 							end
 						end
+					end
+				end
+			else
+				for k, preciseMark in pairs(tracked.precise2) do
+					preciseCount += 1
 
-						if autofarm.farmfuzzbombs then
-							for k in pairs(tracked.fuzzbombs) do
-								if
-									not (
-										not k:FindFirstChild("Plane")
-										or not (
-											(not opts.range or (opts.origin - k.Plane.Position).magnitude < opts.range)
-											and not (
-												(not opts.ignorefield or context.getFieldAt(k.Plane.Position))
-													and not (not opts.ignorefield and context.getFieldAt(
-														k.Plane.Position
-													) == context.currentField())
+					if not preciseMark.Touched and not context.touchedMarks[preciseMark] then
+						precise2Kind = standInPrecise and "Precise2Convert"
+							or preciseMark.Mark and preciseMarkActive and not scorchingStarAura and "Precise2Purple"
+							or (not preciseMarkActive or scorchingStarAura) and "Precise2"
+
+						if precise2Kind ~= "Precise2Convert" then
+							ownGroup = tracked.precisegroup[k]
+
+							for k2, groupValue in pairs(tracked.precisegroup) do
+								if ownGroup ~= groupValue then
+									if not (not preciseMarkActive or scorchingStarAura) then
+										otherMark = tracked.precise2[k2]
+
+										if
+											not (
+												not otherMark
 												or not (
-													not opts.avoid
-													or not context.isPathClear(k.Plane.Position, opts.avoid)
+													not otherMark.Mark
+													and not otherMark.Touched
+													and not context.touchedMarks[otherMark]
 												)
 											)
-										)
-									)
-								then
-									fuzzDistance = context.distanceTo(k.Plane.Position, true)
+										then
+											if not opts.avoid then
+												opts.avoid = {}
+											end
 
-									if not bestTarget or fuzzDistance < bestTarget.d then
-										bestTarget = { d = fuzzDistance, v = k.Plane }
+											opts.avoid[otherMark] = 7
+										end
+									end
+								else
+									sameGroupMark = tracked.precise2[k2]
+
+									if
+										not (
+											not sameGroupMark
+											or not (not sameGroupMark.Mark and sameGroupMark.Touched)
+										)
+									then
+										precise2Kind = "Precise2All"
 									end
 								end
-							end
-
-							if bestTarget then
-								return "Fuzz", bestTarget.v
 							end
 						end
 
 						if
-							not (
-								not autofarm.farmbubbles
-								and (
-									not autofarm.autopopstar
-									or not context.buffs()["Pop Star Aura"] and not context.buffs()["Tidal Surge"]
+							(not precise2Kind or precise2Kind == "Precise2")
+							and not preciseMark.Mark
+							and not (not preciseMarkActive or scorchingStarAura)
+						then
+							if not opts.avoid then
+								opts.avoid = {}
+							end
+
+							opts.avoid[preciseMark] = 7
+						end
+
+						if precise2Kind then
+							if
+								not (
+									(not opts.ignorefield or context.getFieldAt(preciseMark.Position))
+										and not (not opts.ignorefield and context.getFieldAt(preciseMark.Position) == context.currentField())
+									or not (not opts.avoid or not context.isPathClear(preciseMark.Position, opts.avoid))
+								)
+							then
+								precise2Distance = context.distanceTo(preciseMark.Position, true)
+
+								if not bestPrecise or precise2Distance < bestPrecise.d then
+									bestPrecise = { name = precise2Kind, d = precise2Distance, v = preciseMark }
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+
+		return preciseCount, bestPrecise, scorchingStarAura
+	end
+end
+
+end
+__ratlas_modules[79] = function()
+return function(context)
+	return function(opts, tracked, autofarm, bestTarget)
+		local showerWalkTime, start, showerArrival, showerScore
+
+		if not opts.nowait and autofarm.farmshowers then
+			for k, shower in pairs(tracked.showers) do
+				showerWalkTime = context.distanceTo(k.Position, true) / context.getHumanoid().WalkSpeed
+				start = k.Name == true and k.Start or shower
+				showerArrival = os.time() + showerWalkTime
+
+				if showerArrival < start + 1.9 then
+					showerScore = start + showerWalkTime + (start + 1.9 - showerArrival)
+
+					if
+						(not bestTarget or showerScore < bestTarget.score)
+						and not (
+							(not opts.ignorefield or context.getFieldAt(k.Position))
+								and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
+							or not (not opts.avoid or not context.isPathClear(k.Position, opts.avoid))
+						)
+					then
+						bestTarget = { v = k, score = showerScore }
+					end
+				end
+			end
+
+			if bestTarget then
+				return "Shower", bestTarget.v
+			end
+		end
+
+		return nil, nil, bestTarget
+	end
+end
+
+end
+__ratlas_modules[80] = function()
+return function(context)
+	return function(opts, tracked, autofarm, bestTarget)
+		local petalDistance
+
+		if not (not autofarm.farmblooms and not autofarm.farmpetals and not opts.petals) then
+			for k in pairs(tracked.petals) do
+				if not context.touchedMarks[k] and (k.Name == true or not k:FindFirstChild("CollectSound")) then
+					if
+						(not opts.ignorefield or context.getFieldAt(k.Position))
+						and (k.Name ~= true or k.ZoneName ~= context.currentFieldName())
+					then
+						if
+							k.Name == true
+							or not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
+						then
+							continue
+						end
+					end
+
+					if not opts.avoid or not context.isPathClear(k.Position, opts.avoid) then
+						petalDistance = context.distanceTo(k.Position, true)
+
+						if not bestTarget or petalDistance < bestTarget.d then
+							bestTarget = { d = petalDistance, v = k }
+						end
+					end
+				end
+			end
+
+			if bestTarget then
+				return "Petal", bestTarget.v
+			end
+		end
+
+		return nil, nil, bestTarget
+	end
+end
+
+end
+__ratlas_modules[81] = function()
+return function(context)
+	return function(opts, tracked, bestBloom)
+		local Stem, bloomDistance
+
+		for k in pairs(tracked.blooms) do
+			Stem = k:FindFirstChild("Stem")
+
+			if
+				not (
+					not Stem
+					or (not opts.ignorefield or context.getFieldAt(Stem.Position)) and not (not opts.ignorefield and context.getFieldAt(
+						Stem.Position
+					) == context.currentField())
+					or not (not opts.avoid or not context.isPathClear(Stem.Position, opts.avoid))
+				)
+			then
+				bloomDistance = context.distanceTo(Stem.Position, true)
+
+				if not bestBloom or bloomDistance < bestBloom.d then
+					bestBloom = { d = bloomDistance, v = Stem }
+				end
+			end
+		end
+
+		return bestBloom
+	end
+end
+
+end
+__ratlas_modules[82] = function()
+return function(context)
+	return function(opts, tracked, autofarm, bestTarget)
+		local coconutWalkTime, start6, coconutArrival, coconutScore
+
+		if
+			not opts.nowait and autofarm.farmcoconuts
+			or not (
+				not context.cfg().convert.coconut
+				or not (
+					context.cfg().convert.coconutAt
+					<= context.localPlayer.CoreStats.Pollen.Value
+						/ context.localPlayer.CoreStats.Capacity.Value
+						* 100
+				)
+			)
+		then
+			for k, coconut in pairs(tracked.coconuts) do
+				coconutWalkTime = context.distanceTo(k.Position, true) / context.getHumanoid().WalkSpeed
+				start6 = k.Name == true and k.Start or coconut
+				coconutArrival = os.time() + coconutWalkTime
+
+				if coconutArrival < start6 + 2.4 then
+					coconutScore = start6 + coconutWalkTime + (start6 + 2.4 - coconutArrival)
+
+					if
+						(not bestTarget or coconutScore < bestTarget.score)
+						and not (
+							(not opts.ignorefield or context.getFieldAt(k.Position))
+								and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
+							or not (not opts.avoid or not context.isPathClear(k.Position, opts.avoid))
+						)
+					then
+						bestTarget = { v = k, score = coconutScore }
+					end
+				end
+			end
+
+			if bestTarget then
+				return "Coconut", bestTarget.v
+			end
+		end
+
+		return nil, nil, bestTarget
+	end
+end
+
+end
+__ratlas_modules[83] = function()
+return function(context)
+	return function(opts, tracked, autofarm)
+		if
+			not (
+				not autofarm.farmpuppyball
+				or not (
+					not context.buffs().ReindeerFetch
+					or context.buffs().ReindeerFetch.Text.Text ~= "x10"
+					or context.buffs().ReindeerFetch.Percent.Size.Y.Scale < 0.5
+				)
+			)
+		then
+			for k in pairs(tracked.puppyball) do
+				if
+					not context.touchedMarks[k]
+					and not (
+						(not opts.ignorefield or context.getFieldAt(k.Position))
+							and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
+						or not (not opts.avoid or not context.isPathClear(k.Position, opts.avoid))
+					)
+				then
+					return "Puppy Ball", k
+				end
+			end
+		end
+	end
+end
+
+end
+__ratlas_modules[84] = function()
+return function(context)
+	local function pickDigitalMorphs(opts, tracked, autofarm)
+		local target3, now, start3, target2, now2, start4
+
+		if not (not autofarm.farmdupedtokens and not opts.dupedtokensquest) then
+			for k, smileyEntry in pairs(tracked.dupedsmiley) do
+				if type(k) == "number" then
+					k = smileyEntry
+				end
+
+				target3 = k.Position - Vector3.new(0, 10, 0)
+				now = os.clock()
+				start3 = k.Name == true and k.Start or smileyEntry
+				if
+					not (context.cfg().autofarm.smileytime < now - start3)
+					or (not opts.ignorefield or context.getFieldAt(target3)) and not (not opts.ignorefield and context.getFieldAt(
+						target3
+					) == context.currentField())
+					or not (not opts.avoid or not context.isPathClear(target3, opts.avoid))
+				then
+					continue
+				end
+				return "Duped Smiley", k
+			end
+
+			if not context.buffs().Bear then
+				for k, bearEntry in pairs(tracked.dupedbear) do
+					if type(k) == "number" then
+						k = bearEntry
+					end
+
+					target2 = k.Position - Vector3.new(0, 10, 0)
+					now2 = os.clock()
+					start4 = k.Name == true and k.Start or bearEntry
+					if
+						now2 - start4 > 10
+						and not (
+							(not opts.ignorefield or context.getFieldAt(target2))
+								and not (not opts.ignorefield and context.getFieldAt(target2) == context.currentField())
+							or not (not opts.avoid or not context.isPathClear(target2, opts.avoid))
+						)
+					then
+						return "Duped Bear", k
+					end
+				end
+			end
+		end
+	end
+
+	local function pickDigitalMorphsFinal(opts, tracked, autofarm)
+		local target3, target2
+
+		if not (not autofarm.farmdupedtokens and not opts.dupedtokensquest) then
+			for k, smileyEntry in pairs(tracked.dupedsmiley) do
+				if type(k) == "number" then
+					k = smileyEntry
+				end
+
+				target3 = k.Position - Vector3.new(0, 10, 0)
+				if
+					not (context.cfg().autofarm.smileytime < os.clock() - (k.Name == true and k.Start or smileyEntry))
+					or (not opts.ignorefield or context.getFieldAt(target3)) and not (not opts.ignorefield and context.getFieldAt(
+						target3
+					) == context.currentField())
+					or not (not opts.avoid or not context.isPathClear(target3, opts.avoid))
+				then
+					continue
+				end
+				return "Duped Smiley", k
+			end
+
+			if not context.buffs().Bear then
+				for k, bearEntry in pairs(tracked.dupedbear) do
+					if type(k) == "number" then
+						k = bearEntry
+					end
+
+					target2 = k.Position - Vector3.new(0, 10, 0)
+					if
+						os.clock() - (k.Name == true and k.Start or bearEntry) > 10
+						and not (
+							(not opts.ignorefield or context.getFieldAt(target2))
+								and not (not opts.ignorefield and context.getFieldAt(target2) == context.currentField())
+							or not (not opts.avoid or not context.isPathClear(target2, opts.avoid))
+						)
+					then
+						return "Duped Bear", k
+					end
+				end
+			end
+		end
+	end
+
+	return pickDigitalMorphs, pickDigitalMorphsFinal
+end
+
+end
+__ratlas_modules[85] = function()
+return function(context)
+	local function pickDigitalTokens(opts, tracked, autofarm, bestTarget)
+		local target, now3, start5, duped, match, icon2, dupedDistance
+
+		if not (not autofarm.farmdupedtokens and not opts.dupedtokensquest) then
+			for k, dupedtoken in pairs(tracked.dupedtokens) do
+				if type(k) == "number" then
+					k = dupedtoken
+				end
+
+				target = k.Position - Vector3.new(0, 10, 0)
+				now3 = os.clock()
+				start5 = k.Name == true and k.Start or dupedtoken.time
+
+				if now3 - start5 > 2 then
+					if not opts.dupedtokensquest then
+						duped = context.tokenPriority.duped
+						match = string.match
+						icon2 = k.Name == true and k.Icon or dupedtoken.decal.Texture
+						if not duped[match(icon2, "%d+")] then
+							continue
+						end
+					end
+
+					if
+						not (
+							(not opts.ignorefield or context.getFieldAt(target))
+								and not (not opts.ignorefield and context.getFieldAt(target) == context.currentField())
+							or not (not opts.avoid or not context.isPathClear(target, opts.avoid))
+						)
+					then
+						dupedDistance = context.distanceTo(target, true)
+
+						if not bestTarget or dupedDistance < bestTarget.d then
+							bestTarget = { d = dupedDistance, v = k }
+						end
+					end
+				end
+			end
+
+			if bestTarget then
+				return "Duped", bestTarget.v
+			end
+		end
+
+		return nil, nil, bestTarget
+	end
+
+	local function pickDigitalTokensFinal(opts, tracked, autofarm, bestTarget)
+		local target, dupedDistance
+
+		if not (not autofarm.farmdupedtokens and not opts.dupedtokensquest) then
+			for k, dupedtoken in pairs(tracked.dupedtokens) do
+				if type(k) == "number" then
+					k = dupedtoken
+				end
+
+				target = k.Position - Vector3.new(0, 10, 0)
+
+				if os.clock() - (k.Name == true and k.Start or dupedtoken.time) > 2 then
+					if not opts.dupedtokensquest then
+						if
+							not context.tokenPriority.duped[string.match(
+								k.Name == true and k.Icon or dupedtoken.decal.Texture,
+								"%d+"
+							)]
+						then
+							continue
+						end
+					end
+
+					if
+						not (
+							(not opts.ignorefield or context.getFieldAt(target))
+								and not (not opts.ignorefield and context.getFieldAt(target) == context.currentField())
+							or not (not opts.avoid or not context.isPathClear(target, opts.avoid))
+						)
+					then
+						dupedDistance = context.distanceTo(target, true)
+
+						if not bestTarget or dupedDistance < bestTarget.d then
+							bestTarget = { d = dupedDistance, v = k }
+						end
+					end
+				end
+			end
+
+			if bestTarget then
+				return "Duped", bestTarget.v
+			end
+		end
+
+		return nil, nil, bestTarget
+	end
+
+	return pickDigitalTokens, pickDigitalTokensFinal
+end
+
+end
+__ratlas_modules[86] = function()
+return function(context, pickOrdinary, pickFlameCluster, canReachBubble)
+	return function(opts, tracked, autofarm, bestToken, fallbackToken, bestTarget)
+		local linkDistance, tokenIsCached, icon, tokenDistance, buffName, buffTimeLeft, buffTile, timerStart, timerDur, scale, cloudDistance, fuzzDistance, bubbleDistance, scorchingStacks, scale2, leafDistance
+
+		if not opts.combo then
+			return pickOrdinary(opts, tracked, autofarm, bestToken, fallbackToken, bestTarget)
+		end
+
+		local comboamount = autofarm.comboamount
+		local comboamount2 = tracked.comboamount
+
+		if not (comboamount == 0 or not comboamount2) then
+			local time = comboamount2.time
+
+			if not (os.clock() - time > 30 or comboamount2.amount < comboamount) then
+				for k in pairs(tracked.tokenlink) do
+					if not opts.checkheight or math.abs(k.Position.Y - context.getRootPart().Position.Y) < 6 then
+						if not opts.ignorefield or context.getFieldAt(k.Position) then
+							if opts.ignorefield then
+								continue
+							end
+
+							if context.getFieldAt(k.Position) ~= context.currentField() then
+								continue
+							end
+						end
+
+						if not opts.avoid or not context.isPathClear(k.Position, opts.avoid) then
+							linkDistance = context.distanceTo(k.Position, true)
+
+							if not bestToken or linkDistance < bestToken.d then
+								bestToken = { d = linkDistance, v = k }
+							end
+						end
+					end
+				end
+
+				if bestToken then
+					return "Token", bestToken.v
+				end
+
+				for k in pairs(tracked.tokens) do
+					tokenIsCached = k.Name == true
+					icon = tokenIsCached and k.Icon or k.FrontDecal.Texture
+
+					if
+						not (
+							not opts.loot2
+								and not (not autofarm.ignorehoneytokens and not opts.loot or not (icon == "rbxassetid://1472135114" or icon == "rbxassetid://2028574353"))
+							or not (
+								(not opts.checkheight or math.abs(k.Position.Y - context.getRootPart().Position.Y) < 6)
+								and not (
+									(not opts.ignorefield or context.getFieldAt(k.Position))
+										and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
+									or not (not opts.avoid or not context.isPathClear(k.Position, opts.avoid))
+								)
+							)
+						)
+					then
+						tokenDistance = context.distanceTo(k.Position, true)
+
+						if
+							not opts.ignoreprio
+							and (not bestToken or tokenDistance < bestToken.d)
+							and not (
+								(not tokenIsCached or not k.Rainbow)
+								and not (
+									not tokenIsCached and k:FindFirstChild("Spots")
+									or not (
+										(not opts.loot or not context.tokenPriority.sprout[string.match(icon, "%d+")])
+										and not (
+											not opts.loot
+											and context.tokenPriority.autofarm[string.match(icon, "%d+")]
+										)
+									)
 								)
 							)
 						then
-							for k, bubble in pairs(tracked.bubbles) do
-								if type(k) == "number" then
-									k = bubble
+							bestToken = { d = tokenDistance, v = k }
+						elseif not opts.range or (opts.origin - k.Position).magnitude < opts.range then
+							buffName = context.buffNames[icon]
+							buffTimeLeft = nil
+
+							if buffName then
+								buffTile = context.secureCall()(context.gameApi().BuffTile, buffName)
+
+								if buffTile then
+									timerStart = buffTile.TimerStart
+									timerDur = buffTile.TimerDur
+									buffTimeLeft = (buffTile.TimerDur - (os.time() - timerStart)) / timerDur
 								end
+							end
 
-								if not opts.range or (opts.origin - k.Position).magnitude < opts.range then
-									if not opts.ignorefield or context.getFieldAt(k.Position) then
-										if opts.ignorefield then
-											continue
-										end
+							if
+								(
+									not fallbackToken
+									or not (
+										(
+											not buffTimeLeft
+											or not (not fallbackToken.timeleft or buffTimeLeft < fallbackToken.timeleft)
+										)
+										and not (not fallbackToken.timeleft and tokenDistance < fallbackToken.d)
+									)
+								)
+								and not (
+									not opts.loot
+									and not opts.skipoverlap
+									and not (
+										not context.cfg().autofarm.farmballoons2
+											and not context.cfg().autofarm.farmmarks
+										or context.questTasks:check(k.Position)
+									)
+								)
+							then
+								fallbackToken = { d = tokenDistance, v = k, timeleft = buffTimeLeft }
+							end
+						end
+					end
+				end
 
-										if context.getFieldAt(k.Position) ~= context.currentField() then
-											continue
-										end
-									end
+				if bestToken then
+					return "Token", bestToken.v
+				end
 
-									if not opts.avoid or not context.isPathClear(k.Position, opts.avoid) then
-										bubbleDistance = context.distanceTo(k.Position, true)
+				if not opts.loot then
+					if autofarm.farmclouds then
+						scale = context.buffs().Cloud and context.buffs().Cloud.Size.Y.Scale or 0
 
-										if
-											canReachBubble(k, bubbleDistance)
-											and (not bestTarget or bubbleDistance < bestTarget.d)
-										then
-											bestTarget = { d = bubbleDistance, v = k }
-										end
+						if scale < 0.25 then
+							for k in pairs(tracked.clouds) do
+								if
+									not (
+										(not opts.ignorefield or context.getFieldAt(k.Plane.Position))
+											and not (not opts.ignorefield and context.getFieldAt(k.Plane.Position) == context.currentField())
+										or not (not opts.avoid or not context.isPathClear(k.Plane.Position, opts.avoid))
+									)
+								then
+									cloudDistance = context.distanceTo(k.Plane.Position, true)
+
+									if not bestTarget or cloudDistance < bestTarget.d then
+										bestTarget = { d = cloudDistance, v = k.Plane }
 									end
 								end
 							end
 
 							if bestTarget then
-								return "Bubble", bestTarget.v
+								return "Cloud", bestTarget.v
+							end
+						end
+					end
+
+					if autofarm.farmfuzzbombs then
+						for k in pairs(tracked.fuzzbombs) do
+							if
+								not (
+									not k:FindFirstChild("Plane")
+									or not (
+										(not opts.range or (opts.origin - k.Plane.Position).magnitude < opts.range)
+										and not (
+											(not opts.ignorefield or context.getFieldAt(k.Plane.Position))
+												and not (not opts.ignorefield and context.getFieldAt(k.Plane.Position) == context.currentField())
+											or not (
+												not opts.avoid
+												or not context.isPathClear(k.Plane.Position, opts.avoid)
+											)
+										)
+									)
+								)
+							then
+								fuzzDistance = context.distanceTo(k.Plane.Position, true)
+
+								if not bestTarget or fuzzDistance < bestTarget.d then
+									bestTarget = { d = fuzzDistance, v = k.Plane }
+								end
 							end
 						end
 
-						if autofarm.farmfires then
-							scale2 = context.buffs().Flame and context.buffs().Flame.Size.Y.Scale or 0
+						if bestTarget then
+							return "Fuzz", bestTarget.v
+						end
+					end
 
-							if scale2 < 0.85 then
-								local flameKind, flameTarget = pickFlameCluster(opts, tracked)
-								if flameKind then
-									return flameKind, flameTarget
-								end
-							elseif
-								not (not autofarm.autoscorchingstar or not context.buffs()["Scorching Star Aura"])
-							then
-								if context.cfg().autofarm.scorchingscore == 0 then
-									flameClusters = {}
-									bestCluster = nil
+					if
+						not (
+							not autofarm.farmbubbles
+							and (
+								not autofarm.autopopstar
+								or not context.buffs()["Pop Star Aura"] and not context.buffs()["Tidal Surge"]
+							)
+						)
+					then
+						for k, bubble in pairs(tracked.bubbles) do
+							if type(k) == "number" then
+								k = bubble
+							end
 
-									for k, flame in pairs(tracked.flames) do
-										flameIsObject = type(flame) ~= "number"
-
-										if flameIsObject then
-											k = flame
-										end
-
-										if
-											(
-												not flameIsObject
-													and not (not k:FindFirstChild("PF") or not (k.PF.Size.Keypoints[1].Value > 1.4))
-												or not (not flameIsObject or not (k.Size > 1.4))
-											)
-											and (not opts.range or (opts.origin - k.Position).magnitude < opts.range)
-											and not (
-												(not opts.ignorefield or context.getFieldAt(k.Position))
-													and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
-												or not (
-													not opts.avoid or not context.isPathClear(k.Position, opts.avoid)
-												)
-											)
-										then
-											joinedCluster = nil
-
-											for k2, cluster in pairs(flameClusters) do
-												if (cluster[1].Position - k.Position).magnitude < 15 then
-													table.insert(flameClusters[k2], k)
-													joinedCluster = true
-													break
-												end
-											end
-
-											if not joinedCluster then
-												table.insert(flameClusters, { k })
-											end
-										else
-											tracked.flames[k] = nil
-											tracked.flames[k.Position] = nil
-										end
+							if not opts.range or (opts.origin - k.Position).magnitude < opts.range then
+								if not opts.ignorefield or context.getFieldAt(k.Position) then
+									if opts.ignorefield then
+										continue
 									end
 
-									for _, cluster in pairs(flameClusters) do
-										if not bestCluster or bestCluster[2] < #cluster then
-											bestCluster = { cluster[1], #cluster }
-										end
-									end
-
-									if bestCluster then
-										return "Flame", bestCluster[1]
-									end
-								else
-									scorchingStacks = tonumber(
-										string.match(context.buffs()["Scorching Star Aura"].Text, "%d+")
-									) or 0
-
-									if scorchingStacks < context.cfg().autofarm.scorchingscore then
-										flameClusters = {}
-										bestCluster = nil
-
-										for k, flame in pairs(tracked.flames) do
-											flameIsObject = type(flame) ~= "number"
-
-											if flameIsObject then
-												k = flame
-											end
-
-											if
-												(
-													not flameIsObject
-														and not (not k:FindFirstChild("PF") or not (k.PF.Size.Keypoints[1].Value > 1.4))
-													or not (not flameIsObject or not (k.Size > 1.4))
-												)
-												and (not opts.range or (opts.origin - k.Position).magnitude < opts.range)
-												and not (
-													(not opts.ignorefield or context.getFieldAt(k.Position))
-														and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
-													or not (
-														not opts.avoid
-														or not context.isPathClear(k.Position, opts.avoid)
-													)
-												)
-											then
-												joinedCluster = nil
-
-												for k2, cluster in pairs(flameClusters) do
-													if (cluster[1].Position - k.Position).magnitude < 15 then
-														table.insert(flameClusters[k2], k)
-														joinedCluster = true
-														break
-													end
-												end
-
-												if not joinedCluster then
-													table.insert(flameClusters, { k })
-												end
-											else
-												tracked.flames[k] = nil
-												tracked.flames[k.Position] = nil
-											end
-										end
-
-										for _, cluster in pairs(flameClusters) do
-											if not bestCluster or bestCluster[2] < #cluster then
-												bestCluster = { cluster[1], #cluster }
-											end
-										end
-
-										if bestCluster then
-											return "Flame", bestCluster[1]
-										end
+									if context.getFieldAt(k.Position) ~= context.currentField() then
+										continue
 									end
 								end
+
+								if not opts.avoid or not context.isPathClear(k.Position, opts.avoid) then
+									bubbleDistance = context.distanceTo(k.Position, true)
+
+									if
+										canReachBubble(k, bubbleDistance)
+										and (not bestTarget or bubbleDistance < bestTarget.d)
+									then
+										bestTarget = { d = bubbleDistance, v = k }
+									end
+								end
+							end
+						end
+
+						if bestTarget then
+							return "Bubble", bestTarget.v
+						end
+					end
+
+					if autofarm.farmfires then
+						scale2 = context.buffs().Flame and context.buffs().Flame.Size.Y.Scale or 0
+
+						if scale2 < 0.85 then
+							local flameKind, flameTarget = pickFlameCluster(opts, tracked)
+							if flameKind then
+								return flameKind, flameTarget
 							end
 						elseif not (not autofarm.autoscorchingstar or not context.buffs()["Scorching Star Aura"]) then
 							if context.cfg().autofarm.scorchingscore == 0 then
@@ -45535,85 +48893,34 @@ return function(context)
 								) or 0
 
 								if scorchingStacks < context.cfg().autofarm.scorchingscore then
-									flameClusters = {}
-									bestCluster = nil
-
-									for k, flame in pairs(tracked.flames) do
-										flameIsObject = type(flame) ~= "number"
-
-										if flameIsObject then
-											k = flame
-										end
-
-										if
-											(
-												not flameIsObject
-													and not (not k:FindFirstChild("PF") or not (k.PF.Size.Keypoints[1].Value > 1.4))
-												or not (not flameIsObject or not (k.Size > 1.4))
-											)
-											and (not opts.range or (opts.origin - k.Position).magnitude < opts.range)
-											and not (
-												(not opts.ignorefield or context.getFieldAt(k.Position))
-													and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
-												or not (
-													not opts.avoid or not context.isPathClear(k.Position, opts.avoid)
-												)
-											)
-										then
-											joinedCluster = nil
-
-											for k2, cluster in pairs(flameClusters) do
-												if (cluster[1].Position - k.Position).magnitude < 15 then
-													table.insert(flameClusters[k2], k)
-													joinedCluster = true
-													break
-												end
-											end
-
-											if not joinedCluster then
-												table.insert(flameClusters, { k })
-											end
-										else
-											tracked.flames[k] = nil
-											tracked.flames[k.Position] = nil
-										end
-									end
-
-									for _, cluster in pairs(flameClusters) do
-										if not bestCluster or bestCluster[2] < #cluster then
-											bestCluster = { cluster[1], #cluster }
-										end
-									end
-
-									if bestCluster then
-										return "Flame", bestCluster[1]
+									local flameKind, flameTarget = pickFlameCluster(opts, tracked)
+									if flameKind then
+										return flameKind, flameTarget
 									end
 								end
 							end
 						end
+					elseif not (not autofarm.autoscorchingstar or not context.buffs()["Scorching Star Aura"]) then
+						if context.cfg().autofarm.scorchingscore == 0 then
+							local flameKind, flameTarget = pickFlameCluster(opts, tracked)
+							if flameKind then
+								return flameKind, flameTarget
+							end
+						else
+							scorchingStacks = tonumber(string.match(context.buffs()["Scorching Star Aura"].Text, "%d+"))
+								or 0
 
-						if autofarm.farmtriangulate then
-							for k in pairs(tracked.triangulate) do
-								if
-									(not opts.range or (opts.origin - k.Position).magnitude < opts.range)
-									and not (
-										(not opts.ignorefield or context.getFieldAt(k.Position))
-											and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
-										or not (not opts.avoid or not context.isPathClear(k.Position, opts.avoid))
-									)
-								then
-									return "Triangulate"
+							if scorchingStacks < context.cfg().autofarm.scorchingscore then
+								local flameKind, flameTarget = pickFlameCluster(opts, tracked)
+								if flameKind then
+									return flameKind, flameTarget
 								end
 							end
 						end
 					end
 
-					if fallbackToken then
-						return "Token", fallbackToken.v
-					end
-
-					if not opts.loot and autofarm.farmleaves then
-						for k in pairs(tracked.leaves) do
+					if autofarm.farmtriangulate then
+						for k in pairs(tracked.triangulate) do
 							if
 								(not opts.range or (opts.origin - k.Position).magnitude < opts.range)
 								and not (
@@ -45622,475 +48929,184 @@ return function(context)
 									or not (not opts.avoid or not context.isPathClear(k.Position, opts.avoid))
 								)
 							then
-								leafDistance = context.distanceTo(k.Position, true)
-
-								if not bestTarget or leafDistance < bestTarget.d then
-									bestTarget = { d = leafDistance, v = k }
-								end
+								return "Triangulate"
 							end
 						end
-
-						if bestTarget then
-							return "Leaf", bestTarget.v
-						end
-					end
-
-					return
-				end
-			end
-
-			for k in pairs(tracked.combococonuts) do
-				local comboDistance
-
-				if opts.ignorefield then
-					if not context.getFieldAt(k.Position) then
-						if not (not opts.avoid or not context.isPathClear(k.Position, opts.avoid)) then
-							continue
-						end
-						comboDistance = context.distanceTo(k.Position, true)
-						if not (not bestTarget or comboDistance < bestTarget.d) then
-							continue
-						end
-						bestTarget = { d = comboDistance, v = k }
-						continue
 					end
 				end
 
-				if not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField() then
-					if not opts.avoid or not context.isPathClear(k.Position, opts.avoid) then
-						comboDistance = context.distanceTo(k.Position, true)
+				if fallbackToken then
+					return "Token", fallbackToken.v
+				end
 
-						if not bestTarget or comboDistance < bestTarget.d then
-							bestTarget = { d = comboDistance, v = k }
+				if not opts.loot and autofarm.farmleaves then
+					for k in pairs(tracked.leaves) do
+						if
+							(not opts.range or (opts.origin - k.Position).magnitude < opts.range)
+							and not (
+								(not opts.ignorefield or context.getFieldAt(k.Position))
+									and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
+								or not (not opts.avoid or not context.isPathClear(k.Position, opts.avoid))
+							)
+						then
+							leafDistance = context.distanceTo(k.Position, true)
+
+							if not bestTarget or leafDistance < bestTarget.d then
+								bestTarget = { d = leafDistance, v = k }
+							end
 						end
 					end
+
+					if bestTarget then
+						return "Leaf", bestTarget.v
+					end
 				end
+
+				return
 			end
-
-			if not bestTarget then
-				return pickOrdinary(opts, tracked, autofarm, bestToken, fallbackToken, bestTarget)
-			end
-
-			local comboCoconut = bestTarget.v
-
-			if comboamount ~= 0 then
-				tracked.comboamount = {
-					time = os.clock(),
-					amount = comboCoconut.Name == true and comboCoconut.Points or tonumber(
-						string.match(comboCoconut.GuiAttach.Gui.TextLabel.Text, "%d+")
-					) or 1,
-				}
-			end
-
-			return "Combo Coconut", comboCoconut
 		end
 
-		local preciseCount = 0
-		local bestPrecise = nil
-		local scorchingStarAura = autofarm.autoscorchingstar and context.buffs()["Scorching Star Aura"]
-		local standInPrecise = context.cfg().convert.standInPrecise
-			and context.localPlayer.CoreStats.Pollen.Value / context.localPlayer.CoreStats.Capacity.Value * 100
-				>= context.cfg().convert.standInPreciseAt
-		local precision, preciseMarkActive, preciseMarkCount, name, isPurpleMark, preciseKind, preciseDistance, precise2Kind, ownGroup, otherMark, sameGroupMark, precise2Distance, showerWalkTime, start, showerArrival, showerScore, start2, target3, now, start3, target2, now2, start4, petalDistance, target, now3, start5, duped, match, icon2, dupedDistance, coconutWalkTime, start6, coconutArrival, coconutScore, start7, bestBloom, Stem, bloomDistance
+		for k in pairs(tracked.combococonuts) do
+			local comboDistance
 
-		if not autofarm.farmcombococonuts then
-			if not (not standInPrecise and not autofarm.farmprecise and not autofarm.farmprecisemark) then
-				precision = context.buffs().Precision
-				preciseMarkActive = autofarm.farmprecisemark
-					and precision
-					and precision.Text.Text == "x10"
-					and precision.Percent.Size.Y.Scale > 0.5
-				preciseMarkCount = 0
-
-				if scorchingStarAura then
-					for k in pairs(tracked.precisemark) do
-						preciseMarkCount += 1
-					end
-
-					if preciseMarkCount < 3 then
-						scorchingStarAura = false
-					end
-				end
-
-				if not context.state().precise then
-					for k in pairs(tracked.precise) do
-						preciseCount += 1
-						name = k.BrickColor.Name
-
-						if not (name == "Flint" or context.touchedMarks[k]) then
-							isPurpleMark = name == "Alder"
-							preciseKind = standInPrecise and "Precise Convert"
-								or isPurpleMark and preciseMarkActive and not scorchingStarAura and "Precise Purple"
-								or (not preciseMarkActive or scorchingStarAura) and "Precise"
-
-							if
-								(not preciseKind or preciseKind == "Precise")
-								and not isPurpleMark
-								and not (not preciseMarkActive or scorchingStarAura)
-							then
-								if not opts.avoid then
-									opts.avoid = {}
-								end
-
-								opts.avoid[k] = 7
-							end
-
-							if preciseKind then
-								if
-									not (
-										(not opts.ignorefield or context.getFieldAt(k.Position))
-											and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
-										or not (not opts.avoid or not context.isPathClear(k.Position, opts.avoid))
-									)
-								then
-									preciseDistance = context.distanceTo(k.Position, true)
-
-									if not bestPrecise or preciseDistance < bestPrecise.d then
-										bestPrecise = { name = preciseKind, d = preciseDistance, v = k }
-									end
-								end
-							end
-						end
-					end
-				else
-					for k, preciseMark in pairs(tracked.precise2) do
-						preciseCount += 1
-
-						if not preciseMark.Touched and not context.touchedMarks[preciseMark] then
-							precise2Kind = standInPrecise and "Precise2Convert"
-								or preciseMark.Mark and preciseMarkActive and not scorchingStarAura and "Precise2Purple"
-								or (not preciseMarkActive or scorchingStarAura) and "Precise2"
-
-							if precise2Kind ~= "Precise2Convert" then
-								ownGroup = tracked.precisegroup[k]
-
-								for k2, groupValue in pairs(tracked.precisegroup) do
-									if ownGroup ~= groupValue then
-										if not (not preciseMarkActive or scorchingStarAura) then
-											otherMark = tracked.precise2[k2]
-
-											if
-												not (
-													not otherMark
-													or not (
-														not otherMark.Mark
-														and not otherMark.Touched
-														and not context.touchedMarks[otherMark]
-													)
-												)
-											then
-												if not opts.avoid then
-													opts.avoid = {}
-												end
-
-												opts.avoid[otherMark] = 7
-											end
-										end
-									else
-										sameGroupMark = tracked.precise2[k2]
-
-										if
-											not (
-												not sameGroupMark
-												or not (not sameGroupMark.Mark and sameGroupMark.Touched)
-											)
-										then
-											precise2Kind = "Precise2All"
-										end
-									end
-								end
-							end
-
-							if
-								(not precise2Kind or precise2Kind == "Precise2")
-								and not preciseMark.Mark
-								and not (not preciseMarkActive or scorchingStarAura)
-							then
-								if not opts.avoid then
-									opts.avoid = {}
-								end
-
-								opts.avoid[preciseMark] = 7
-							end
-
-							if precise2Kind then
-								if
-									not (
-										(not opts.ignorefield or context.getFieldAt(preciseMark.Position))
-											and not (not opts.ignorefield and context.getFieldAt(preciseMark.Position) == context.currentField())
-										or not (
-											not opts.avoid or not context.isPathClear(preciseMark.Position, opts.avoid)
-										)
-									)
-								then
-									precise2Distance = context.distanceTo(preciseMark.Position, true)
-
-									if not bestPrecise or precise2Distance < bestPrecise.d then
-										bestPrecise = { name = precise2Kind, d = precise2Distance, v = preciseMark }
-									end
-								end
-							end
-						end
-					end
-				end
-			end
-
-			if not opts.nowait and autofarm.farmshowers then
-				for k, shower in pairs(tracked.showers) do
-					showerWalkTime = context.distanceTo(k.Position, true) / context.getHumanoid().WalkSpeed
-					start = k.Name == true and k.Start or shower
-					showerArrival = os.time() + showerWalkTime
-
-					if showerArrival < start + 1.9 then
-						showerScore = start + showerWalkTime + (start + 1.9 - showerArrival)
-
-						if
-							(not bestTarget or showerScore < bestTarget.score)
-							and not (
-								(not opts.ignorefield or context.getFieldAt(k.Position))
-									and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
-								or not (not opts.avoid or not context.isPathClear(k.Position, opts.avoid))
-							)
-						then
-							bestTarget = { v = k, score = showerScore }
-						end
-					end
-				end
-
-				if bestTarget then
-					return "Shower", bestTarget.v
-				end
-			end
-
-			if not (not bestPrecise or not (bestPrecise.name == "Precise" or not not (preciseCount > 2))) then
-				return bestPrecise.name, bestPrecise.v
-			end
-
-			if not (not autofarm.farmdupedtokens and not opts.dupedtokensquest) then
-				for k, smileyEntry in pairs(tracked.dupedsmiley) do
-					if type(k) == "number" then
-						k = smileyEntry
-					end
-
-					target3 = k.Position - Vector3.new(0, 10, 0)
-					now = os.clock()
-					start3 = k.Name == true and k.Start or smileyEntry
-					if
-						not (context.cfg().autofarm.smileytime < now - start3)
-						or (not opts.ignorefield or context.getFieldAt(target3)) and not (not opts.ignorefield and context.getFieldAt(
-							target3
-						) == context.currentField())
-						or not (not opts.avoid or not context.isPathClear(target3, opts.avoid))
-					then
+			if opts.ignorefield then
+				if not context.getFieldAt(k.Position) then
+					if not (not opts.avoid or not context.isPathClear(k.Position, opts.avoid)) then
 						continue
 					end
-					return "Duped Smiley", k
+					comboDistance = context.distanceTo(k.Position, true)
+					if not (not bestTarget or comboDistance < bestTarget.d) then
+						continue
+					end
+					bestTarget = { d = comboDistance, v = k }
+					continue
 				end
+			end
 
-				if not context.buffs().Bear then
-					for k, bearEntry in pairs(tracked.dupedbear) do
-						if type(k) == "number" then
-							k = bearEntry
-						end
+			if not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField() then
+				if not opts.avoid or not context.isPathClear(k.Position, opts.avoid) then
+					comboDistance = context.distanceTo(k.Position, true)
 
-						target2 = k.Position - Vector3.new(0, 10, 0)
-						now2 = os.clock()
-						start4 = k.Name == true and k.Start or bearEntry
-						if
-							now2 - start4 > 10
-							and not (
-								(not opts.ignorefield or context.getFieldAt(target2))
-									and not (not opts.ignorefield and context.getFieldAt(target2) == context.currentField())
-								or not (not opts.avoid or not context.isPathClear(target2, opts.avoid))
-							)
-						then
-							return "Duped Bear", k
-						end
+					if not bestTarget or comboDistance < bestTarget.d then
+						bestTarget = { d = comboDistance, v = k }
 					end
 				end
 			end
+		end
 
-			if not (not autofarm.farmblooms and not autofarm.farmpetals and not opts.petals) then
-				for k in pairs(tracked.petals) do
-					if not context.touchedMarks[k] and (k.Name == true or not k:FindFirstChild("CollectSound")) then
-						if
-							(not opts.ignorefield or context.getFieldAt(k.Position))
-							and (k.Name ~= true or k.ZoneName ~= context.currentFieldName())
-						then
-							if
-								k.Name == true
-								or not (
-									not opts.ignorefield
-									and context.getFieldAt(k.Position) == context.currentField()
-								)
-							then
-								continue
-							end
-						end
+		if not bestTarget then
+			return pickOrdinary(opts, tracked, autofarm, bestToken, fallbackToken, bestTarget)
+		end
 
-						if not opts.avoid or not context.isPathClear(k.Position, opts.avoid) then
-							petalDistance = context.distanceTo(k.Position, true)
+		local comboCoconut = bestTarget.v
 
-							if not bestTarget or petalDistance < bestTarget.d then
-								bestTarget = { d = petalDistance, v = k }
-							end
-						end
-					end
-				end
+		if comboamount ~= 0 then
+			tracked.comboamount = {
+				time = os.clock(),
+				amount = comboCoconut.Name == true and comboCoconut.Points or tonumber(
+					string.match(comboCoconut.GuiAttach.Gui.TextLabel.Text, "%d+")
+				) or 1,
+			}
+		end
 
-				if bestTarget then
-					return "Petal", bestTarget.v
-				end
+		return "Combo Coconut", comboCoconut
+	end
+end
+
+end
+__ratlas_modules[87] = function()
+return function(context, targets, pickFlameCluster, canReachBubble)
+	local pickPrecise = targets.precise
+	local pickShower = targets.shower
+	local pickPetal = targets.petal
+	local pickBloom = targets.bloom
+	local pickCoconut = targets.coconut
+	local pickPuppyBall = targets.puppyBall
+	local pickDigitalMorphs = targets.digitalMorphs
+	local pickDigitalTokens = targets.digitalTokens
+
+	return function(
+		opts,
+		view,
+		tracked,
+		autofarm,
+		bestToken,
+		fallbackToken,
+		bestTarget,
+		preciseCount,
+		bestPrecise,
+		scorchingStarAura,
+		standInPrecise,
+		bestBloom
+	)
+		local linkDistance, tokenIsCached, icon, tokenDistance, buffName, buffTimeLeft, buffTile, timerStart, timerDur, scale, cloudDistance, fuzzDistance, bubbleDistance, scorchingStacks, scale2, leafDistance
+
+		preciseCount, bestPrecise, scorchingStarAura =
+			pickPrecise(opts, tracked, autofarm, preciseCount, bestPrecise, scorchingStarAura, standInPrecise)
+
+		do
+			local showerKind, showerTarget, nextBestTarget = pickShower(opts, tracked, autofarm, bestTarget)
+			if showerKind then
+				return showerKind, showerTarget
 			end
+			bestTarget = nextBestTarget
+		end
 
-			if not (not autofarm.farmdupedtokens and not opts.dupedtokensquest) then
-				for k, dupedtoken in pairs(tracked.dupedtokens) do
-					if type(k) == "number" then
-						k = dupedtoken
-					end
+		if not (not bestPrecise or not (bestPrecise.name == "Precise" or not not (preciseCount > 2))) then
+			return bestPrecise.name, bestPrecise.v
+		end
 
-					target = k.Position - Vector3.new(0, 10, 0)
-					now3 = os.clock()
-					start5 = k.Name == true and k.Start or dupedtoken.time
-
-					if now3 - start5 > 2 then
-						if not opts.dupedtokensquest then
-							duped = context.tokenPriority.duped
-							match = string.match
-							icon2 = k.Name == true and k.Icon or dupedtoken.decal.Texture
-							if not duped[match(icon2, "%d+")] then
-								continue
-							end
-						end
-
-						if
-							not (
-								(not opts.ignorefield or context.getFieldAt(target))
-									and not (not opts.ignorefield and context.getFieldAt(target) == context.currentField())
-								or not (not opts.avoid or not context.isPathClear(target, opts.avoid))
-							)
-						then
-							dupedDistance = context.distanceTo(target, true)
-
-							if not bestTarget or dupedDistance < bestTarget.d then
-								bestTarget = { d = dupedDistance, v = k }
-							end
-						end
-					end
-				end
-
-				if bestTarget then
-					return "Duped", bestTarget.v
-				end
+		do
+			local morphKind, morphTarget = pickDigitalMorphs(opts, tracked, autofarm)
+			if morphKind then
+				return morphKind, morphTarget
 			end
+		end
 
-			if
-				not (
-					not autofarm.farmpuppyball
-					or not (
-						not context.buffs().ReindeerFetch
-						or context.buffs().ReindeerFetch.Text.Text ~= "x10"
-						or context.buffs().ReindeerFetch.Percent.Size.Y.Scale < 0.5
-					)
-				)
-			then
-				for k in pairs(tracked.puppyball) do
-					if
-						not context.touchedMarks[k]
-						and not (
-							(not opts.ignorefield or context.getFieldAt(k.Position))
-								and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
-							or not (not opts.avoid or not context.isPathClear(k.Position, opts.avoid))
-						)
-					then
-						return "Puppy Ball", k
-					end
-				end
+		do
+			local petalKind, petalTarget, nextBestTarget = pickPetal(opts, tracked, autofarm, bestTarget)
+			if petalKind then
+				return petalKind, petalTarget
 			end
+			bestTarget = nextBestTarget
+		end
 
-			if
-				not opts.nowait and autofarm.farmcoconuts
-				or not (
-					not context.cfg().convert.coconut
-					or not (
-						context.cfg().convert.coconutAt
-						<= context.localPlayer.CoreStats.Pollen.Value
-							/ context.localPlayer.CoreStats.Capacity.Value
-							* 100
-					)
-				)
-			then
-				for k, coconut in pairs(tracked.coconuts) do
-					coconutWalkTime = context.distanceTo(k.Position, true) / context.getHumanoid().WalkSpeed
-					start6 = k.Name == true and k.Start or coconut
-					coconutArrival = os.time() + coconutWalkTime
-
-					if coconutArrival < start6 + 2.4 then
-						coconutScore = start6 + coconutWalkTime + (start6 + 2.4 - coconutArrival)
-
-						if
-							(not bestTarget or coconutScore < bestTarget.score)
-							and not (
-								(not opts.ignorefield or context.getFieldAt(k.Position))
-									and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
-								or not (not opts.avoid or not context.isPathClear(k.Position, opts.avoid))
-							)
-						then
-							bestTarget = { v = k, score = coconutScore }
-						end
-					end
-				end
-
-				if bestTarget then
-					return "Coconut", bestTarget.v
-				end
+		do
+			local digitalKind, digitalTarget, nextBestTarget = pickDigitalTokens(opts, tracked, autofarm, bestTarget)
+			if digitalKind then
+				return digitalKind, digitalTarget
 			end
+			bestTarget = nextBestTarget
+		end
 
-			local lob = not view and context.pickLob(opts)
-			if lob then
-				return "Lob", lob
+		do
+			local puppyKind, puppyTarget = pickPuppyBall(opts, tracked, autofarm)
+			if puppyKind then
+				return puppyKind, puppyTarget
 			end
+		end
 
-			if
-				not opts.blooms
-				or not (
-					not opts.origin
-					and not opts.range
-					and (not autofarm.autoscorchingstar or not context.buffs()["Scorching Star Aura"])
-				)
-			then
-				return pickOrdinary(opts, tracked, autofarm, bestToken, fallbackToken, bestTarget)
+		do
+			local coconutKind, coconutTarget, nextBestTarget = pickCoconut(opts, tracked, autofarm, bestTarget)
+			if coconutKind then
+				return coconutKind, coconutTarget
 			end
+			bestTarget = nextBestTarget
+		end
 
-			bestBloom = nil
+		local lob = not view and context.pickLob(opts)
+		if lob then
+			return "Lob", lob
+		end
 
-			for k in pairs(tracked.blooms) do
-				Stem = k:FindFirstChild("Stem")
-
-				if
-					not (
-						not Stem
-						or (not opts.ignorefield or context.getFieldAt(Stem.Position)) and not (not opts.ignorefield and context.getFieldAt(
-							Stem.Position
-						) == context.currentField())
-						or not (not opts.avoid or not context.isPathClear(Stem.Position, opts.avoid))
-					)
-				then
-					bloomDistance = context.distanceTo(Stem.Position, true)
-
-					if not bestBloom or bloomDistance < bestBloom.d then
-						bestBloom = { d = bloomDistance, v = Stem }
-					end
-				end
-			end
-
-			if not bestBloom then
-				return pickOrdinary(opts, tracked, autofarm, bestToken, fallbackToken, bestTarget)
-			end
-
-			opts.origin = bestBloom.v.Position
-			opts.range = 25
-
+		if
+			not opts.blooms
+			or not (
+				not opts.origin
+				and not opts.range
+				and (not autofarm.autoscorchingstar or not context.buffs()["Scorching Star Aura"])
+			)
+		then
 			for k in pairs(tracked.tokenlink) do
 				if not opts.checkheight or math.abs(k.Position.Y - context.getRootPart().Position.Y) < 6 then
 					if not opts.ignorefield or context.getFieldAt(k.Position) then
@@ -46147,7 +49163,8 @@ return function(context)
 								or not (
 									(not opts.loot or not context.tokenPriority.sprout[string.match(icon, "%d+")])
 									and not (
-										not opts.loot and context.tokenPriority.autofarm[string.match(icon, "%d+")]
+										not opts.loot
+										and context.tokenPriority.autofarm[string.match(icon, "%d+")]
 									)
 								)
 							)
@@ -46175,7 +49192,8 @@ return function(context)
 									(
 										not buffTimeLeft
 										or not (not fallbackToken.timeleft or buffTimeLeft < fallbackToken.timeleft)
-									) and not (not fallbackToken.timeleft and tokenDistance < fallbackToken.d)
+									)
+									and not (not fallbackToken.timeleft and tokenDistance < fallbackToken.d)
 								)
 							)
 							and not (
@@ -46387,1575 +49405,190 @@ return function(context)
 			return
 		end
 
-		local comboamount = autofarm.comboamount
-		local comboamount2 = tracked.comboamount
+		bestBloom = nil
 
-		if comboamount ~= 0 then
-			if comboamount2 then
-				local time = comboamount2.time
+		bestBloom = pickBloom(opts, tracked, bestBloom)
 
-				if not (os.clock() - time > 30 or comboamount2.amount < comboamount) then
-					if not (not standInPrecise and not autofarm.farmprecise and not autofarm.farmprecisemark) then
-						precision = context.buffs().Precision
-						preciseMarkActive = autofarm.farmprecisemark
-							and precision
-							and precision.Text.Text == "x10"
-							and precision.Percent.Size.Y.Scale > 0.5
-						preciseMarkCount = 0
-
-						if scorchingStarAura then
-							for k in pairs(tracked.precisemark) do
-								preciseMarkCount += 1
-							end
-
-							if preciseMarkCount < 3 then
-								scorchingStarAura = false
-							end
+		if not bestBloom then
+			for k in pairs(tracked.tokenlink) do
+				if not opts.checkheight or math.abs(k.Position.Y - context.getRootPart().Position.Y) < 6 then
+					if not opts.ignorefield or context.getFieldAt(k.Position) then
+						if opts.ignorefield then
+							continue
 						end
 
-						if not context.state().precise then
-							for k in pairs(tracked.precise) do
-								preciseCount += 1
-								name = k.BrickColor.Name
-
-								if not (name == "Flint" or context.touchedMarks[k]) then
-									isPurpleMark = name == "Alder"
-									preciseKind = standInPrecise and "Precise Convert"
-										or isPurpleMark and preciseMarkActive and not scorchingStarAura and "Precise Purple"
-										or (not preciseMarkActive or scorchingStarAura) and "Precise"
-
-									if
-										(not preciseKind or preciseKind == "Precise")
-										and not isPurpleMark
-										and not (not preciseMarkActive or scorchingStarAura)
-									then
-										if not opts.avoid then
-											opts.avoid = {}
-										end
-
-										opts.avoid[k] = 7
-									end
-
-									if preciseKind then
-										if
-											not (
-												(not opts.ignorefield or context.getFieldAt(k.Position))
-													and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
-												or not (
-													not opts.avoid or not context.isPathClear(k.Position, opts.avoid)
-												)
-											)
-										then
-											preciseDistance = context.distanceTo(k.Position, true)
-
-											if not bestPrecise or preciseDistance < bestPrecise.d then
-												bestPrecise = { name = preciseKind, d = preciseDistance, v = k }
-											end
-										end
-									end
-								end
-							end
-						else
-							for k, preciseMark in pairs(tracked.precise2) do
-								preciseCount += 1
-
-								if not preciseMark.Touched and not context.touchedMarks[preciseMark] then
-									precise2Kind = standInPrecise and "Precise2Convert"
-										or preciseMark.Mark and preciseMarkActive and not scorchingStarAura and "Precise2Purple"
-										or (not preciseMarkActive or scorchingStarAura) and "Precise2"
-
-									if precise2Kind ~= "Precise2Convert" then
-										ownGroup = tracked.precisegroup[k]
-
-										for k2, groupValue in pairs(tracked.precisegroup) do
-											if ownGroup ~= groupValue then
-												if not (not preciseMarkActive or scorchingStarAura) then
-													otherMark = tracked.precise2[k2]
-
-													if
-														not (
-															not otherMark
-															or not (
-																not otherMark.Mark
-																and not otherMark.Touched
-																and not context.touchedMarks[otherMark]
-															)
-														)
-													then
-														if not opts.avoid then
-															opts.avoid = {}
-														end
-
-														opts.avoid[otherMark] = 7
-													end
-												end
-											else
-												sameGroupMark = tracked.precise2[k2]
-
-												if
-													not (
-														not sameGroupMark
-														or not (not sameGroupMark.Mark and sameGroupMark.Touched)
-													)
-												then
-													precise2Kind = "Precise2All"
-												end
-											end
-										end
-									end
-
-									if
-										(not precise2Kind or precise2Kind == "Precise2")
-										and not preciseMark.Mark
-										and not (not preciseMarkActive or scorchingStarAura)
-									then
-										if not opts.avoid then
-											opts.avoid = {}
-										end
-
-										opts.avoid[preciseMark] = 7
-									end
-
-									if precise2Kind then
-										if
-											not (
-												(not opts.ignorefield or context.getFieldAt(preciseMark.Position))
-													and not (not opts.ignorefield and context.getFieldAt(
-														preciseMark.Position
-													) == context.currentField())
-												or not (
-													not opts.avoid
-													or not context.isPathClear(preciseMark.Position, opts.avoid)
-												)
-											)
-										then
-											precise2Distance = context.distanceTo(preciseMark.Position, true)
-
-											if not bestPrecise or precise2Distance < bestPrecise.d then
-												bestPrecise =
-													{ name = precise2Kind, d = precise2Distance, v = preciseMark }
-											end
-										end
-									end
-								end
-							end
+						if context.getFieldAt(k.Position) ~= context.currentField() then
+							continue
 						end
 					end
 
-					if not opts.nowait and autofarm.farmshowers then
-						for k, shower in pairs(tracked.showers) do
-							showerWalkTime = context.distanceTo(k.Position, true) / context.getHumanoid().WalkSpeed
-							start = k.Name == true and k.Start or shower
-							showerArrival = os.time() + showerWalkTime
+					if not opts.avoid or not context.isPathClear(k.Position, opts.avoid) then
+						linkDistance = context.distanceTo(k.Position, true)
 
-							if showerArrival < start + 1.9 then
-								showerScore = start + showerWalkTime + (start + 1.9 - showerArrival)
-
-								if
-									(not bestTarget or showerScore < bestTarget.score)
-									and not (
-										(not opts.ignorefield or context.getFieldAt(k.Position))
-											and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
-										or not (not opts.avoid or not context.isPathClear(k.Position, opts.avoid))
-									)
-								then
-									bestTarget = { v = k, score = showerScore }
-								end
-							end
-						end
-
-						if bestTarget then
-							return "Shower", bestTarget.v
+						if not bestToken or linkDistance < bestToken.d then
+							bestToken = { d = linkDistance, v = k }
 						end
 					end
+				end
+			end
 
-					if not (not bestPrecise or not (bestPrecise.name == "Precise" or not not (preciseCount > 2))) then
-						return bestPrecise.name, bestPrecise.v
-					end
+			if bestToken then
+				return "Token", bestToken.v
+			end
 
-					if not (not autofarm.farmdupedtokens and not opts.dupedtokensquest) then
-						for k, smileyEntry in pairs(tracked.dupedsmiley) do
-							if type(k) == "number" then
-								k = smileyEntry
-							end
+			for k in pairs(tracked.tokens) do
+				tokenIsCached = k.Name == true
+				icon = tokenIsCached and k.Icon or k.FrontDecal.Texture
 
-							target3 = k.Position - Vector3.new(0, 10, 0)
-							now = os.clock()
-							start3 = k.Name == true and k.Start or smileyEntry
-							if
-								not (context.cfg().autofarm.smileytime < now - start3)
-								or (not opts.ignorefield or context.getFieldAt(target3)) and not (not opts.ignorefield and context.getFieldAt(
-									target3
-								) == context.currentField())
-								or not (not opts.avoid or not context.isPathClear(target3, opts.avoid))
-							then
-								continue
-							end
-							return "Duped Smiley", k
-						end
-
-						if not context.buffs().Bear then
-							for k, bearEntry in pairs(tracked.dupedbear) do
-								if type(k) == "number" then
-									k = bearEntry
-								end
-
-								target2 = k.Position - Vector3.new(0, 10, 0)
-								now2 = os.clock()
-								start4 = k.Name == true and k.Start or bearEntry
-								if
-									now2 - start4 > 10
-									and not (
-										(not opts.ignorefield or context.getFieldAt(target2))
-											and not (not opts.ignorefield and context.getFieldAt(target2) == context.currentField())
-										or not (not opts.avoid or not context.isPathClear(target2, opts.avoid))
-									)
-								then
-									return "Duped Bear", k
-								end
-							end
-						end
-					end
-
-					if not (not autofarm.farmblooms and not autofarm.farmpetals and not opts.petals) then
-						for k in pairs(tracked.petals) do
-							if
-								not context.touchedMarks[k] and (k.Name == true or not k:FindFirstChild("CollectSound"))
-							then
-								if
-									(not opts.ignorefield or context.getFieldAt(k.Position))
-									and (k.Name ~= true or k.ZoneName ~= context.currentFieldName())
-								then
-									if
-										k.Name == true
-										or not (
-											not opts.ignorefield
-											and context.getFieldAt(k.Position) == context.currentField()
-										)
-									then
-										continue
-									end
-								end
-
-								if not opts.avoid or not context.isPathClear(k.Position, opts.avoid) then
-									petalDistance = context.distanceTo(k.Position, true)
-
-									if not bestTarget or petalDistance < bestTarget.d then
-										bestTarget = { d = petalDistance, v = k }
-									end
-								end
-							end
-						end
-
-						if bestTarget then
-							return "Petal", bestTarget.v
-						end
-					end
-
-					if not (not autofarm.farmdupedtokens and not opts.dupedtokensquest) then
-						for k, dupedtoken in pairs(tracked.dupedtokens) do
-							if type(k) == "number" then
-								k = dupedtoken
-							end
-
-							target = k.Position - Vector3.new(0, 10, 0)
-							now3 = os.clock()
-							start5 = k.Name == true and k.Start or dupedtoken.time
-
-							if now3 - start5 > 2 then
-								if not opts.dupedtokensquest then
-									duped = context.tokenPriority.duped
-									match = string.match
-									icon2 = k.Name == true and k.Icon or dupedtoken.decal.Texture
-									if not duped[match(icon2, "%d+")] then
-										continue
-									end
-								end
-
-								if
-									not (
-										(not opts.ignorefield or context.getFieldAt(target))
-											and not (not opts.ignorefield and context.getFieldAt(target) == context.currentField())
-										or not (not opts.avoid or not context.isPathClear(target, opts.avoid))
-									)
-								then
-									dupedDistance = context.distanceTo(target, true)
-
-									if not bestTarget or dupedDistance < bestTarget.d then
-										bestTarget = { d = dupedDistance, v = k }
-									end
-								end
-							end
-						end
-
-						if bestTarget then
-							return "Duped", bestTarget.v
-						end
-					end
+				if
+					not (
+						not opts.loot2
+							and not (not autofarm.ignorehoneytokens and not opts.loot or not (icon == "rbxassetid://1472135114" or icon == "rbxassetid://2028574353"))
+						or not (
+							(not opts.checkheight or math.abs(k.Position.Y - context.getRootPart().Position.Y) < 6)
+							and not (
+								(not opts.ignorefield or context.getFieldAt(k.Position))
+									and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
+								or not (not opts.avoid or not context.isPathClear(k.Position, opts.avoid))
+							)
+						)
+					)
+				then
+					tokenDistance = context.distanceTo(k.Position, true)
 
 					if
-						not (
-							not autofarm.farmpuppyball
-							or not (
-								not context.buffs().ReindeerFetch
-								or context.buffs().ReindeerFetch.Text.Text ~= "x10"
-								or context.buffs().ReindeerFetch.Percent.Size.Y.Scale < 0.5
+						not opts.ignoreprio
+						and (not bestToken or tokenDistance < bestToken.d)
+						and not (
+							(not tokenIsCached or not k.Rainbow)
+							and not (
+								not tokenIsCached and k:FindFirstChild("Spots")
+								or not (
+									(not opts.loot or not context.tokenPriority.sprout[string.match(icon, "%d+")])
+									and not (
+										not opts.loot
+										and context.tokenPriority.autofarm[string.match(icon, "%d+")]
+									)
+								)
 							)
 						)
 					then
-						for k in pairs(tracked.puppyball) do
-							if
-								not context.touchedMarks[k]
-								and not (
-									(not opts.ignorefield or context.getFieldAt(k.Position))
-										and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
-									or not (not opts.avoid or not context.isPathClear(k.Position, opts.avoid))
-								)
-							then
-								return "Puppy Ball", k
+						bestToken = { d = tokenDistance, v = k }
+					elseif not opts.range or (opts.origin - k.Position).magnitude < opts.range then
+						buffName = context.buffNames[icon]
+						buffTimeLeft = nil
+
+						if buffName then
+							buffTile = context.secureCall()(context.gameApi().BuffTile, buffName)
+
+							if buffTile then
+								timerStart = buffTile.TimerStart
+								timerDur = buffTile.TimerDur
+								buffTimeLeft = (buffTile.TimerDur - (os.time() - timerStart)) / timerDur
 							end
 						end
-					end
-
-					if
-						not opts.nowait and autofarm.farmcoconuts
-						or not (
-							not context.cfg().convert.coconut
-							or not (
-								context.cfg().convert.coconutAt
-								<= context.localPlayer.CoreStats.Pollen.Value
-									/ context.localPlayer.CoreStats.Capacity.Value
-									* 100
-							)
-						)
-					then
-						for k, coconut in pairs(tracked.coconuts) do
-							coconutWalkTime = context.distanceTo(k.Position, true) / context.getHumanoid().WalkSpeed
-							start6 = k.Name == true and k.Start or coconut
-							coconutArrival = os.time() + coconutWalkTime
-
-							if coconutArrival < start6 + 2.4 then
-								coconutScore = start6 + coconutWalkTime + (start6 + 2.4 - coconutArrival)
-
-								if
-									(not bestTarget or coconutScore < bestTarget.score)
-									and not (
-										(not opts.ignorefield or context.getFieldAt(k.Position))
-											and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
-										or not (not opts.avoid or not context.isPathClear(k.Position, opts.avoid))
-									)
-								then
-									bestTarget = { v = k, score = coconutScore }
-								end
-							end
-						end
-
-						if bestTarget then
-							return "Coconut", bestTarget.v
-						end
-					end
-
-					local lob = not view and context.pickLob(opts)
-					if lob then
-						return "Lob", lob
-					end
-
-					if
-						not opts.blooms
-						or not (
-							not opts.origin
-							and not opts.range
-							and (not autofarm.autoscorchingstar or not context.buffs()["Scorching Star Aura"])
-						)
-					then
-						for k in pairs(tracked.tokenlink) do
-							if
-								not opts.checkheight
-								or math.abs(k.Position.Y - context.getRootPart().Position.Y) < 6
-							then
-								if not opts.ignorefield or context.getFieldAt(k.Position) then
-									if opts.ignorefield then
-										continue
-									end
-
-									if context.getFieldAt(k.Position) ~= context.currentField() then
-										continue
-									end
-								end
-
-								if not opts.avoid or not context.isPathClear(k.Position, opts.avoid) then
-									linkDistance = context.distanceTo(k.Position, true)
-
-									if not bestToken or linkDistance < bestToken.d then
-										bestToken = { d = linkDistance, v = k }
-									end
-								end
-							end
-						end
-
-						if bestToken then
-							return "Token", bestToken.v
-						end
-
-						for k in pairs(tracked.tokens) do
-							tokenIsCached = k.Name == true
-							icon = tokenIsCached and k.Icon or k.FrontDecal.Texture
-
-							if
-								not (
-									not opts.loot2
-										and not (not autofarm.ignorehoneytokens and not opts.loot or not (icon == "rbxassetid://1472135114" or icon == "rbxassetid://2028574353"))
-									or not (
-										(
-											not opts.checkheight
-											or math.abs(k.Position.Y - context.getRootPart().Position.Y) < 6
-										)
-										and not (
-											(not opts.ignorefield or context.getFieldAt(k.Position))
-												and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
-											or not (not opts.avoid or not context.isPathClear(k.Position, opts.avoid))
-										)
-									)
-								)
-							then
-								tokenDistance = context.distanceTo(k.Position, true)
-
-								if
-									not opts.ignoreprio
-									and (not bestToken or tokenDistance < bestToken.d)
-									and not (
-										(not tokenIsCached or not k.Rainbow)
-										and not (
-											not tokenIsCached and k:FindFirstChild("Spots")
-											or not (
-												(
-													not opts.loot
-													or not context.tokenPriority.sprout[string.match(icon, "%d+")]
-												)
-												and not (
-													not opts.loot
-													and context.tokenPriority.autofarm[string.match(icon, "%d+")]
-												)
-											)
-										)
-									)
-								then
-									bestToken = { d = tokenDistance, v = k }
-								elseif not opts.range or (opts.origin - k.Position).magnitude < opts.range then
-									buffName = context.buffNames[icon]
-									buffTimeLeft = nil
-
-									if buffName then
-										buffTile = context.secureCall()(context.gameApi().BuffTile, buffName)
-
-										if buffTile then
-											timerStart = buffTile.TimerStart
-											timerDur = buffTile.TimerDur
-											buffTimeLeft = (buffTile.TimerDur - (os.time() - timerStart)) / timerDur
-										end
-									end
-
-									if
-										(
-											not fallbackToken
-											or not (
-												(
-													not buffTimeLeft
-													or not (
-														not fallbackToken.timeleft
-														or buffTimeLeft < fallbackToken.timeleft
-													)
-												)
-												and not (not fallbackToken.timeleft and tokenDistance < fallbackToken.d)
-											)
-										)
-										and not (
-											not opts.loot
-											and not opts.skipoverlap
-											and not (
-												not context.cfg().autofarm.farmballoons2
-													and not context.cfg().autofarm.farmmarks
-												or context.questTasks:check(k.Position)
-											)
-										)
-									then
-										fallbackToken = { d = tokenDistance, v = k, timeleft = buffTimeLeft }
-									end
-								end
-							end
-						end
-
-						if bestToken then
-							return "Token", bestToken.v
-						end
-
-						if not opts.loot then
-							if autofarm.farmclouds then
-								scale = context.buffs().Cloud and context.buffs().Cloud.Size.Y.Scale or 0
-
-								if scale < 0.25 then
-									for k in pairs(tracked.clouds) do
-										if
-											not (
-												(not opts.ignorefield or context.getFieldAt(k.Plane.Position))
-													and not (not opts.ignorefield and context.getFieldAt(
-														k.Plane.Position
-													) == context.currentField())
-												or not (
-													not opts.avoid
-													or not context.isPathClear(k.Plane.Position, opts.avoid)
-												)
-											)
-										then
-											cloudDistance = context.distanceTo(k.Plane.Position, true)
-
-											if not bestTarget or cloudDistance < bestTarget.d then
-												bestTarget = { d = cloudDistance, v = k.Plane }
-											end
-										end
-									end
-
-									if bestTarget then
-										return "Cloud", bestTarget.v
-									end
-								end
-							end
-
-							if autofarm.farmfuzzbombs then
-								for k in pairs(tracked.fuzzbombs) do
-									if
-										not (
-											not k:FindFirstChild("Plane")
-											or not (
-												(
-													not opts.range
-													or (opts.origin - k.Plane.Position).magnitude < opts.range
-												)
-												and not (
-													(not opts.ignorefield or context.getFieldAt(k.Plane.Position))
-														and not (not opts.ignorefield and context.getFieldAt(
-															k.Plane.Position
-														) == context.currentField())
-													or not (
-														not opts.avoid
-														or not context.isPathClear(k.Plane.Position, opts.avoid)
-													)
-												)
-											)
-										)
-									then
-										fuzzDistance = context.distanceTo(k.Plane.Position, true)
-
-										if not bestTarget or fuzzDistance < bestTarget.d then
-											bestTarget = { d = fuzzDistance, v = k.Plane }
-										end
-									end
-								end
-
-								if bestTarget then
-									return "Fuzz", bestTarget.v
-								end
-							end
-
-							if
-								not (
-									not autofarm.farmbubbles
-									and (
-										not autofarm.autopopstar
-										or not context.buffs()["Pop Star Aura"]
-											and not context.buffs()["Tidal Surge"]
-									)
-								)
-							then
-								for k, bubble in pairs(tracked.bubbles) do
-									if type(k) == "number" then
-										k = bubble
-									end
-
-									if not opts.range or (opts.origin - k.Position).magnitude < opts.range then
-										if not opts.ignorefield or context.getFieldAt(k.Position) then
-											if opts.ignorefield then
-												continue
-											end
-
-											if context.getFieldAt(k.Position) ~= context.currentField() then
-												continue
-											end
-										end
-
-										if not opts.avoid or not context.isPathClear(k.Position, opts.avoid) then
-											bubbleDistance = context.distanceTo(k.Position, true)
-
-											if
-												canReachBubble(k, bubbleDistance)
-												and (not bestTarget or bubbleDistance < bestTarget.d)
-											then
-												bestTarget = { d = bubbleDistance, v = k }
-											end
-										end
-									end
-								end
-
-								if bestTarget then
-									return "Bubble", bestTarget.v
-								end
-							end
-
-							if autofarm.farmfires then
-								scale2 = context.buffs().Flame and context.buffs().Flame.Size.Y.Scale or 0
-
-								if scale2 < 0.85 then
-									flameClusters = {}
-									bestCluster = nil
-
-									for k, flame in pairs(tracked.flames) do
-										flameIsObject = type(flame) ~= "number"
-
-										if flameIsObject then
-											k = flame
-										end
-
-										if
-											(
-												not flameIsObject
-													and not (not k:FindFirstChild("PF") or not (k.PF.Size.Keypoints[1].Value > 1.4))
-												or not (not flameIsObject or not (k.Size > 1.4))
-											)
-											and (not opts.range or (opts.origin - k.Position).magnitude < opts.range)
-											and not (
-												(not opts.ignorefield or context.getFieldAt(k.Position))
-													and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
-												or not (
-													not opts.avoid or not context.isPathClear(k.Position, opts.avoid)
-												)
-											)
-										then
-											joinedCluster = nil
-
-											for k2, cluster in pairs(flameClusters) do
-												if (cluster[1].Position - k.Position).magnitude < 15 then
-													table.insert(flameClusters[k2], k)
-													joinedCluster = true
-													break
-												end
-											end
-
-											if not joinedCluster then
-												table.insert(flameClusters, { k })
-											end
-										else
-											tracked.flames[k] = nil
-											tracked.flames[k.Position] = nil
-										end
-									end
-
-									for _, cluster in pairs(flameClusters) do
-										if not bestCluster or bestCluster[2] < #cluster then
-											bestCluster = { cluster[1], #cluster }
-										end
-									end
-
-									if bestCluster then
-										return "Flame", bestCluster[1]
-									end
-								elseif
-									not (not autofarm.autoscorchingstar or not context.buffs()["Scorching Star Aura"])
-								then
-									if context.cfg().autofarm.scorchingscore == 0 then
-										flameClusters = {}
-										bestCluster = nil
-
-										for k, flame in pairs(tracked.flames) do
-											flameIsObject = type(flame) ~= "number"
-
-											if flameIsObject then
-												k = flame
-											end
-
-											if
-												(
-													not flameIsObject
-														and not (not k:FindFirstChild("PF") or not (k.PF.Size.Keypoints[1].Value > 1.4))
-													or not (not flameIsObject or not (k.Size > 1.4))
-												)
-												and (not opts.range or (opts.origin - k.Position).magnitude < opts.range)
-												and not (
-													(not opts.ignorefield or context.getFieldAt(k.Position))
-														and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
-													or not (
-														not opts.avoid
-														or not context.isPathClear(k.Position, opts.avoid)
-													)
-												)
-											then
-												joinedCluster = nil
-
-												for k2, cluster in pairs(flameClusters) do
-													if (cluster[1].Position - k.Position).magnitude < 15 then
-														table.insert(flameClusters[k2], k)
-														joinedCluster = true
-														break
-													end
-												end
-
-												if not joinedCluster then
-													table.insert(flameClusters, { k })
-												end
-											else
-												tracked.flames[k] = nil
-												tracked.flames[k.Position] = nil
-											end
-										end
-
-										for _, cluster in pairs(flameClusters) do
-											if not bestCluster or bestCluster[2] < #cluster then
-												bestCluster = { cluster[1], #cluster }
-											end
-										end
-
-										if bestCluster then
-											return "Flame", bestCluster[1]
-										end
-									else
-										scorchingStacks = tonumber(
-											string.match(context.buffs()["Scorching Star Aura"].Text, "%d+")
-										) or 0
-
-										if scorchingStacks < context.cfg().autofarm.scorchingscore then
-											flameClusters = {}
-											bestCluster = nil
-
-											for k, flame in pairs(tracked.flames) do
-												flameIsObject = type(flame) ~= "number"
-
-												if flameIsObject then
-													k = flame
-												end
-
-												if
-													(
-														not flameIsObject
-															and not (not k:FindFirstChild("PF") or not (k.PF.Size.Keypoints[1].Value > 1.4))
-														or not (not flameIsObject or not (k.Size > 1.4))
-													)
-													and (not opts.range or (opts.origin - k.Position).magnitude < opts.range)
-													and not (
-														(not opts.ignorefield or context.getFieldAt(k.Position))
-															and not (not opts.ignorefield and context.getFieldAt(
-																k.Position
-															) == context.currentField())
-														or not (
-															not opts.avoid
-															or not context.isPathClear(k.Position, opts.avoid)
-														)
-													)
-												then
-													joinedCluster = nil
-
-													for k2, cluster in pairs(flameClusters) do
-														if (cluster[1].Position - k.Position).magnitude < 15 then
-															table.insert(flameClusters[k2], k)
-															joinedCluster = true
-															break
-														end
-													end
-
-													if not joinedCluster then
-														table.insert(flameClusters, { k })
-													end
-												else
-													tracked.flames[k] = nil
-													tracked.flames[k.Position] = nil
-												end
-											end
-
-											for _, cluster in pairs(flameClusters) do
-												if not bestCluster or bestCluster[2] < #cluster then
-													bestCluster = { cluster[1], #cluster }
-												end
-											end
-
-											if bestCluster then
-												return "Flame", bestCluster[1]
-											end
-										end
-									end
-								end
-							elseif
-								not (not autofarm.autoscorchingstar or not context.buffs()["Scorching Star Aura"])
-							then
-								if context.cfg().autofarm.scorchingscore == 0 then
-									flameClusters = {}
-									bestCluster = nil
-
-									for k, flame in pairs(tracked.flames) do
-										flameIsObject = type(flame) ~= "number"
-
-										if flameIsObject then
-											k = flame
-										end
-
-										if
-											(
-												not flameIsObject
-													and not (not k:FindFirstChild("PF") or not (k.PF.Size.Keypoints[1].Value > 1.4))
-												or not (not flameIsObject or not (k.Size > 1.4))
-											)
-											and (not opts.range or (opts.origin - k.Position).magnitude < opts.range)
-											and not (
-												(not opts.ignorefield or context.getFieldAt(k.Position))
-													and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
-												or not (
-													not opts.avoid or not context.isPathClear(k.Position, opts.avoid)
-												)
-											)
-										then
-											joinedCluster = nil
-
-											for k2, cluster in pairs(flameClusters) do
-												if (cluster[1].Position - k.Position).magnitude < 15 then
-													table.insert(flameClusters[k2], k)
-													joinedCluster = true
-													break
-												end
-											end
-
-											if not joinedCluster then
-												table.insert(flameClusters, { k })
-											end
-										else
-											tracked.flames[k] = nil
-											tracked.flames[k.Position] = nil
-										end
-									end
-
-									for _, cluster in pairs(flameClusters) do
-										if not bestCluster or bestCluster[2] < #cluster then
-											bestCluster = { cluster[1], #cluster }
-										end
-									end
-
-									if bestCluster then
-										return "Flame", bestCluster[1]
-									end
-								else
-									scorchingStacks = tonumber(
-										string.match(context.buffs()["Scorching Star Aura"].Text, "%d+")
-									) or 0
-
-									if scorchingStacks < context.cfg().autofarm.scorchingscore then
-										flameClusters = {}
-										bestCluster = nil
-
-										for k, flame in pairs(tracked.flames) do
-											flameIsObject = type(flame) ~= "number"
-
-											if flameIsObject then
-												k = flame
-											end
-
-											if
-												(
-													not flameIsObject
-														and not (not k:FindFirstChild("PF") or not (k.PF.Size.Keypoints[1].Value > 1.4))
-													or not (not flameIsObject or not (k.Size > 1.4))
-												)
-												and (not opts.range or (opts.origin - k.Position).magnitude < opts.range)
-												and not (
-													(not opts.ignorefield or context.getFieldAt(k.Position))
-														and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
-													or not (
-														not opts.avoid
-														or not context.isPathClear(k.Position, opts.avoid)
-													)
-												)
-											then
-												joinedCluster = nil
-
-												for k2, cluster in pairs(flameClusters) do
-													if (cluster[1].Position - k.Position).magnitude < 15 then
-														table.insert(flameClusters[k2], k)
-														joinedCluster = true
-														break
-													end
-												end
-
-												if not joinedCluster then
-													table.insert(flameClusters, { k })
-												end
-											else
-												tracked.flames[k] = nil
-												tracked.flames[k.Position] = nil
-											end
-										end
-
-										for _, cluster in pairs(flameClusters) do
-											if not bestCluster or bestCluster[2] < #cluster then
-												bestCluster = { cluster[1], #cluster }
-											end
-										end
-
-										if bestCluster then
-											return "Flame", bestCluster[1]
-										end
-									end
-								end
-							end
-
-							if autofarm.farmtriangulate then
-								for k in pairs(tracked.triangulate) do
-									if
-										(not opts.range or (opts.origin - k.Position).magnitude < opts.range)
-										and not (
-											(not opts.ignorefield or context.getFieldAt(k.Position))
-												and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
-											or not (not opts.avoid or not context.isPathClear(k.Position, opts.avoid))
-										)
-									then
-										return "Triangulate"
-									end
-								end
-							end
-						end
-
-						if fallbackToken then
-							return "Token", fallbackToken.v
-						end
-
-						if not opts.loot and autofarm.farmleaves then
-							for k in pairs(tracked.leaves) do
-								if
-									(not opts.range or (opts.origin - k.Position).magnitude < opts.range)
-									and not (
-										(not opts.ignorefield or context.getFieldAt(k.Position))
-											and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
-										or not (not opts.avoid or not context.isPathClear(k.Position, opts.avoid))
-									)
-								then
-									leafDistance = context.distanceTo(k.Position, true)
-
-									if not bestTarget or leafDistance < bestTarget.d then
-										bestTarget = { d = leafDistance, v = k }
-									end
-								end
-							end
-
-							if bestTarget then
-								return "Leaf", bestTarget.v
-							end
-						end
-
-						return
-					end
-
-					bestBloom = nil
-
-					for k in pairs(tracked.blooms) do
-						Stem = k:FindFirstChild("Stem")
 
 						if
-							not (
-								not Stem
-								or (not opts.ignorefield or context.getFieldAt(Stem.Position)) and not (not opts.ignorefield and context.getFieldAt(
-									Stem.Position
-								) == context.currentField())
-								or not (not opts.avoid or not context.isPathClear(Stem.Position, opts.avoid))
+							(
+								not fallbackToken
+								or not (
+									(
+										not buffTimeLeft
+										or not (not fallbackToken.timeleft or buffTimeLeft < fallbackToken.timeleft)
+									)
+									and not (not fallbackToken.timeleft and tokenDistance < fallbackToken.d)
+								)
+							)
+							and not (
+								not opts.loot
+								and not opts.skipoverlap
+								and not (
+									not context.cfg().autofarm.farmballoons2
+										and not context.cfg().autofarm.farmmarks
+									or context.questTasks:check(k.Position)
+								)
 							)
 						then
-							bloomDistance = context.distanceTo(Stem.Position, true)
+							fallbackToken = { d = tokenDistance, v = k, timeleft = buffTimeLeft }
+						end
+					end
+				end
+			end
 
-							if not bestBloom or bloomDistance < bestBloom.d then
-								bestBloom = { d = bloomDistance, v = Stem }
+			if bestToken then
+				return "Token", bestToken.v
+			end
+
+			if not opts.loot then
+				if autofarm.farmclouds then
+					scale = context.buffs().Cloud and context.buffs().Cloud.Size.Y.Scale or 0
+
+					if scale < 0.25 then
+						for k in pairs(tracked.clouds) do
+							if
+								not (
+									(not opts.ignorefield or context.getFieldAt(k.Plane.Position))
+										and not (not opts.ignorefield and context.getFieldAt(k.Plane.Position) == context.currentField())
+									or not (not opts.avoid or not context.isPathClear(k.Plane.Position, opts.avoid))
+								)
+							then
+								cloudDistance = context.distanceTo(k.Plane.Position, true)
+
+								if not bestTarget or cloudDistance < bestTarget.d then
+									bestTarget = { d = cloudDistance, v = k.Plane }
+								end
+							end
+						end
+
+						if bestTarget then
+							return "Cloud", bestTarget.v
+						end
+					end
+				end
+
+				if autofarm.farmfuzzbombs then
+					for k in pairs(tracked.fuzzbombs) do
+						if
+							not (
+								not k:FindFirstChild("Plane")
+								or not (
+									(not opts.range or (opts.origin - k.Plane.Position).magnitude < opts.range)
+									and not (
+										(not opts.ignorefield or context.getFieldAt(k.Plane.Position))
+											and not (not opts.ignorefield and context.getFieldAt(k.Plane.Position) == context.currentField())
+										or not (not opts.avoid or not context.isPathClear(k.Plane.Position, opts.avoid))
+									)
+								)
+							)
+						then
+							fuzzDistance = context.distanceTo(k.Plane.Position, true)
+
+							if not bestTarget or fuzzDistance < bestTarget.d then
+								bestTarget = { d = fuzzDistance, v = k.Plane }
 							end
 						end
 					end
 
-					if not bestBloom then
-						for k in pairs(tracked.tokenlink) do
-							if
-								not opts.checkheight
-								or math.abs(k.Position.Y - context.getRootPart().Position.Y) < 6
-							then
-								if not opts.ignorefield or context.getFieldAt(k.Position) then
-									if opts.ignorefield then
-										continue
-									end
-
-									if context.getFieldAt(k.Position) ~= context.currentField() then
-										continue
-									end
-								end
-
-								if not opts.avoid or not context.isPathClear(k.Position, opts.avoid) then
-									linkDistance = context.distanceTo(k.Position, true)
-
-									if not bestToken or linkDistance < bestToken.d then
-										bestToken = { d = linkDistance, v = k }
-									end
-								end
-							end
-						end
-
-						if bestToken then
-							return "Token", bestToken.v
-						end
-
-						for k in pairs(tracked.tokens) do
-							tokenIsCached = k.Name == true
-							icon = tokenIsCached and k.Icon or k.FrontDecal.Texture
-
-							if
-								not (
-									not opts.loot2
-										and not (not autofarm.ignorehoneytokens and not opts.loot or not (icon == "rbxassetid://1472135114" or icon == "rbxassetid://2028574353"))
-									or not (
-										(
-											not opts.checkheight
-											or math.abs(k.Position.Y - context.getRootPart().Position.Y) < 6
-										)
-										and not (
-											(not opts.ignorefield or context.getFieldAt(k.Position))
-												and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
-											or not (not opts.avoid or not context.isPathClear(k.Position, opts.avoid))
-										)
-									)
-								)
-							then
-								tokenDistance = context.distanceTo(k.Position, true)
-
-								if
-									not opts.ignoreprio
-									and (not bestToken or tokenDistance < bestToken.d)
-									and not (
-										(not tokenIsCached or not k.Rainbow)
-										and not (
-											not tokenIsCached and k:FindFirstChild("Spots")
-											or not (
-												(
-													not opts.loot
-													or not context.tokenPriority.sprout[string.match(icon, "%d+")]
-												)
-												and not (
-													not opts.loot
-													and context.tokenPriority.autofarm[string.match(icon, "%d+")]
-												)
-											)
-										)
-									)
-								then
-									bestToken = { d = tokenDistance, v = k }
-								elseif not opts.range or (opts.origin - k.Position).magnitude < opts.range then
-									buffName = context.buffNames[icon]
-									buffTimeLeft = nil
-
-									if buffName then
-										buffTile = context.secureCall()(context.gameApi().BuffTile, buffName)
-
-										if buffTile then
-											timerStart = buffTile.TimerStart
-											timerDur = buffTile.TimerDur
-											buffTimeLeft = (buffTile.TimerDur - (os.time() - timerStart)) / timerDur
-										end
-									end
-
-									if
-										(
-											not fallbackToken
-											or not (
-												(
-													not buffTimeLeft
-													or not (
-														not fallbackToken.timeleft
-														or buffTimeLeft < fallbackToken.timeleft
-													)
-												)
-												and not (not fallbackToken.timeleft and tokenDistance < fallbackToken.d)
-											)
-										)
-										and not (
-											not opts.loot
-											and not opts.skipoverlap
-											and not (
-												not context.cfg().autofarm.farmballoons2
-													and not context.cfg().autofarm.farmmarks
-												or context.questTasks:check(k.Position)
-											)
-										)
-									then
-										fallbackToken = { d = tokenDistance, v = k, timeleft = buffTimeLeft }
-									end
-								end
-							end
-						end
-
-						if bestToken then
-							return "Token", bestToken.v
-						end
-
-						if not opts.loot then
-							if autofarm.farmclouds then
-								scale = context.buffs().Cloud and context.buffs().Cloud.Size.Y.Scale or 0
-
-								if scale < 0.25 then
-									for k in pairs(tracked.clouds) do
-										if
-											not (
-												(not opts.ignorefield or context.getFieldAt(k.Plane.Position))
-													and not (not opts.ignorefield and context.getFieldAt(
-														k.Plane.Position
-													) == context.currentField())
-												or not (
-													not opts.avoid
-													or not context.isPathClear(k.Plane.Position, opts.avoid)
-												)
-											)
-										then
-											cloudDistance = context.distanceTo(k.Plane.Position, true)
-
-											if not bestTarget or cloudDistance < bestTarget.d then
-												bestTarget = { d = cloudDistance, v = k.Plane }
-											end
-										end
-									end
-
-									if bestTarget then
-										return "Cloud", bestTarget.v
-									end
-								end
-							end
-
-							if autofarm.farmfuzzbombs then
-								for k in pairs(tracked.fuzzbombs) do
-									if
-										not (
-											not k:FindFirstChild("Plane")
-											or not (
-												(
-													not opts.range
-													or (opts.origin - k.Plane.Position).magnitude < opts.range
-												)
-												and not (
-													(not opts.ignorefield or context.getFieldAt(k.Plane.Position))
-														and not (not opts.ignorefield and context.getFieldAt(
-															k.Plane.Position
-														) == context.currentField())
-													or not (
-														not opts.avoid
-														or not context.isPathClear(k.Plane.Position, opts.avoid)
-													)
-												)
-											)
-										)
-									then
-										fuzzDistance = context.distanceTo(k.Plane.Position, true)
-
-										if not bestTarget or fuzzDistance < bestTarget.d then
-											bestTarget = { d = fuzzDistance, v = k.Plane }
-										end
-									end
-								end
-
-								if bestTarget then
-									return "Fuzz", bestTarget.v
-								end
-							end
-
-							if
-								not (
-									not autofarm.farmbubbles
-									and (
-										not autofarm.autopopstar
-										or not context.buffs()["Pop Star Aura"]
-											and not context.buffs()["Tidal Surge"]
-									)
-								)
-							then
-								for k, bubble in pairs(tracked.bubbles) do
-									if type(k) == "number" then
-										k = bubble
-									end
-
-									if not opts.range or (opts.origin - k.Position).magnitude < opts.range then
-										if not opts.ignorefield or context.getFieldAt(k.Position) then
-											if opts.ignorefield then
-												continue
-											end
-
-											if context.getFieldAt(k.Position) ~= context.currentField() then
-												continue
-											end
-										end
-
-										if not opts.avoid or not context.isPathClear(k.Position, opts.avoid) then
-											bubbleDistance = context.distanceTo(k.Position, true)
-
-											if
-												canReachBubble(k, bubbleDistance)
-												and (not bestTarget or bubbleDistance < bestTarget.d)
-											then
-												bestTarget = { d = bubbleDistance, v = k }
-											end
-										end
-									end
-								end
-
-								if bestTarget then
-									return "Bubble", bestTarget.v
-								end
-							end
-
-							if autofarm.farmfires then
-								scale2 = context.buffs().Flame and context.buffs().Flame.Size.Y.Scale or 0
-
-								if scale2 < 0.85 then
-									flameClusters = {}
-									bestCluster = nil
-
-									for k, flame in pairs(tracked.flames) do
-										flameIsObject = type(flame) ~= "number"
-
-										if flameIsObject then
-											k = flame
-										end
-
-										if
-											(
-												not flameIsObject
-													and not (not k:FindFirstChild("PF") or not (k.PF.Size.Keypoints[1].Value > 1.4))
-												or not (not flameIsObject or not (k.Size > 1.4))
-											)
-											and (not opts.range or (opts.origin - k.Position).magnitude < opts.range)
-											and not (
-												(not opts.ignorefield or context.getFieldAt(k.Position))
-													and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
-												or not (
-													not opts.avoid or not context.isPathClear(k.Position, opts.avoid)
-												)
-											)
-										then
-											joinedCluster = nil
-
-											for k2, cluster in pairs(flameClusters) do
-												if (cluster[1].Position - k.Position).magnitude < 15 then
-													table.insert(flameClusters[k2], k)
-													joinedCluster = true
-													break
-												end
-											end
-
-											if not joinedCluster then
-												table.insert(flameClusters, { k })
-											end
-										else
-											tracked.flames[k] = nil
-											tracked.flames[k.Position] = nil
-										end
-									end
-
-									for _, cluster in pairs(flameClusters) do
-										if not bestCluster or bestCluster[2] < #cluster then
-											bestCluster = { cluster[1], #cluster }
-										end
-									end
-
-									if bestCluster then
-										return "Flame", bestCluster[1]
-									end
-								elseif
-									not (not autofarm.autoscorchingstar or not context.buffs()["Scorching Star Aura"])
-								then
-									if context.cfg().autofarm.scorchingscore == 0 then
-										flameClusters = {}
-										bestCluster = nil
-
-										for k, flame in pairs(tracked.flames) do
-											flameIsObject = type(flame) ~= "number"
-
-											if flameIsObject then
-												k = flame
-											end
-
-											if
-												(
-													not flameIsObject
-														and not (not k:FindFirstChild("PF") or not (k.PF.Size.Keypoints[1].Value > 1.4))
-													or not (not flameIsObject or not (k.Size > 1.4))
-												)
-												and (not opts.range or (opts.origin - k.Position).magnitude < opts.range)
-												and not (
-													(not opts.ignorefield or context.getFieldAt(k.Position))
-														and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
-													or not (
-														not opts.avoid
-														or not context.isPathClear(k.Position, opts.avoid)
-													)
-												)
-											then
-												joinedCluster = nil
-
-												for k2, cluster in pairs(flameClusters) do
-													if (cluster[1].Position - k.Position).magnitude < 15 then
-														table.insert(flameClusters[k2], k)
-														joinedCluster = true
-														break
-													end
-												end
-
-												if not joinedCluster then
-													table.insert(flameClusters, { k })
-												end
-											else
-												tracked.flames[k] = nil
-												tracked.flames[k.Position] = nil
-											end
-										end
-
-										for _, cluster in pairs(flameClusters) do
-											if not bestCluster or bestCluster[2] < #cluster then
-												bestCluster = { cluster[1], #cluster }
-											end
-										end
-
-										if bestCluster then
-											return "Flame", bestCluster[1]
-										end
-									else
-										scorchingStacks = tonumber(
-											string.match(context.buffs()["Scorching Star Aura"].Text, "%d+")
-										) or 0
-
-										if scorchingStacks < context.cfg().autofarm.scorchingscore then
-											flameClusters = {}
-											bestCluster = nil
-
-											for k, flame in pairs(tracked.flames) do
-												flameIsObject = type(flame) ~= "number"
-
-												if flameIsObject then
-													k = flame
-												end
-
-												if
-													(
-														not flameIsObject
-															and not (not k:FindFirstChild("PF") or not (k.PF.Size.Keypoints[1].Value > 1.4))
-														or not (not flameIsObject or not (k.Size > 1.4))
-													)
-													and (not opts.range or (opts.origin - k.Position).magnitude < opts.range)
-													and not (
-														(not opts.ignorefield or context.getFieldAt(k.Position))
-															and not (not opts.ignorefield and context.getFieldAt(
-																k.Position
-															) == context.currentField())
-														or not (
-															not opts.avoid
-															or not context.isPathClear(k.Position, opts.avoid)
-														)
-													)
-												then
-													joinedCluster = nil
-
-													for k2, cluster in pairs(flameClusters) do
-														if (cluster[1].Position - k.Position).magnitude < 15 then
-															table.insert(flameClusters[k2], k)
-															joinedCluster = true
-															break
-														end
-													end
-
-													if not joinedCluster then
-														table.insert(flameClusters, { k })
-													end
-												else
-													tracked.flames[k] = nil
-													tracked.flames[k.Position] = nil
-												end
-											end
-
-											for _, cluster in pairs(flameClusters) do
-												if not bestCluster or bestCluster[2] < #cluster then
-													bestCluster = { cluster[1], #cluster }
-												end
-											end
-
-											if bestCluster then
-												return "Flame", bestCluster[1]
-											end
-										end
-									end
-								end
-							elseif
-								not (not autofarm.autoscorchingstar or not context.buffs()["Scorching Star Aura"])
-							then
-								if context.cfg().autofarm.scorchingscore == 0 then
-									flameClusters = {}
-									bestCluster = nil
-
-									for k, flame in pairs(tracked.flames) do
-										flameIsObject = type(flame) ~= "number"
-
-										if flameIsObject then
-											k = flame
-										end
-
-										if
-											(
-												not flameIsObject
-													and not (not k:FindFirstChild("PF") or not (k.PF.Size.Keypoints[1].Value > 1.4))
-												or not (not flameIsObject or not (k.Size > 1.4))
-											)
-											and (not opts.range or (opts.origin - k.Position).magnitude < opts.range)
-											and not (
-												(not opts.ignorefield or context.getFieldAt(k.Position))
-													and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
-												or not (
-													not opts.avoid or not context.isPathClear(k.Position, opts.avoid)
-												)
-											)
-										then
-											joinedCluster = nil
-
-											for k2, cluster in pairs(flameClusters) do
-												if (cluster[1].Position - k.Position).magnitude < 15 then
-													table.insert(flameClusters[k2], k)
-													joinedCluster = true
-													break
-												end
-											end
-
-											if not joinedCluster then
-												table.insert(flameClusters, { k })
-											end
-										else
-											tracked.flames[k] = nil
-											tracked.flames[k.Position] = nil
-										end
-									end
-
-									for _, cluster in pairs(flameClusters) do
-										if not bestCluster or bestCluster[2] < #cluster then
-											bestCluster = { cluster[1], #cluster }
-										end
-									end
-
-									if bestCluster then
-										return "Flame", bestCluster[1]
-									end
-								else
-									scorchingStacks = tonumber(
-										string.match(context.buffs()["Scorching Star Aura"].Text, "%d+")
-									) or 0
-
-									if scorchingStacks < context.cfg().autofarm.scorchingscore then
-										flameClusters = {}
-										bestCluster = nil
-
-										for k, flame in pairs(tracked.flames) do
-											flameIsObject = type(flame) ~= "number"
-
-											if flameIsObject then
-												k = flame
-											end
-
-											if
-												(
-													not flameIsObject
-														and not (not k:FindFirstChild("PF") or not (k.PF.Size.Keypoints[1].Value > 1.4))
-													or not (not flameIsObject or not (k.Size > 1.4))
-												)
-												and (not opts.range or (opts.origin - k.Position).magnitude < opts.range)
-												and not (
-													(not opts.ignorefield or context.getFieldAt(k.Position))
-														and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
-													or not (
-														not opts.avoid
-														or not context.isPathClear(k.Position, opts.avoid)
-													)
-												)
-											then
-												joinedCluster = nil
-
-												for k2, cluster in pairs(flameClusters) do
-													if (cluster[1].Position - k.Position).magnitude < 15 then
-														table.insert(flameClusters[k2], k)
-														joinedCluster = true
-														break
-													end
-												end
-
-												if not joinedCluster then
-													table.insert(flameClusters, { k })
-												end
-											else
-												tracked.flames[k] = nil
-												tracked.flames[k.Position] = nil
-											end
-										end
-
-										for _, cluster in pairs(flameClusters) do
-											if not bestCluster or bestCluster[2] < #cluster then
-												bestCluster = { cluster[1], #cluster }
-											end
-										end
-
-										if bestCluster then
-											return "Flame", bestCluster[1]
-										end
-									end
-								end
-							end
-
-							if autofarm.farmtriangulate then
-								for k in pairs(tracked.triangulate) do
-									if
-										(not opts.range or (opts.origin - k.Position).magnitude < opts.range)
-										and not (
-											(not opts.ignorefield or context.getFieldAt(k.Position))
-												and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
-											or not (not opts.avoid or not context.isPathClear(k.Position, opts.avoid))
-										)
-									then
-										return "Triangulate"
-									end
-								end
-							end
-						end
-
-						if fallbackToken then
-							return "Token", fallbackToken.v
-						end
-
-						if not opts.loot and autofarm.farmleaves then
-							for k in pairs(tracked.leaves) do
-								if
-									(not opts.range or (opts.origin - k.Position).magnitude < opts.range)
-									and not (
-										(not opts.ignorefield or context.getFieldAt(k.Position))
-											and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
-										or not (not opts.avoid or not context.isPathClear(k.Position, opts.avoid))
-									)
-								then
-									leafDistance = context.distanceTo(k.Position, true)
-
-									if not bestTarget or leafDistance < bestTarget.d then
-										bestTarget = { d = leafDistance, v = k }
-									end
-								end
-							end
-
-							if bestTarget then
-								return "Leaf", bestTarget.v
-							end
-						end
-
-						return
+					if bestTarget then
+						return "Fuzz", bestTarget.v
 					end
+				end
 
-					opts.origin = bestBloom.v.Position
-					opts.range = 25
+				if
+					not (
+						not autofarm.farmbubbles
+						and (
+							not autofarm.autopopstar
+							or not context.buffs()["Pop Star Aura"] and not context.buffs()["Tidal Surge"]
+						)
+					)
+				then
+					for k, bubble in pairs(tracked.bubbles) do
+						if type(k) == "number" then
+							k = bubble
+						end
 
-					for k in pairs(tracked.tokenlink) do
-						if not opts.checkheight or math.abs(k.Position.Y - context.getRootPart().Position.Y) < 6 then
+						if not opts.range or (opts.origin - k.Position).magnitude < opts.range then
 							if not opts.ignorefield or context.getFieldAt(k.Position) then
 								if opts.ignorefield then
 									continue
@@ -47967,460 +49600,840 @@ return function(context)
 							end
 
 							if not opts.avoid or not context.isPathClear(k.Position, opts.avoid) then
-								linkDistance = context.distanceTo(k.Position, true)
-
-								if not bestToken or linkDistance < bestToken.d then
-									bestToken = { d = linkDistance, v = k }
-								end
-							end
-						end
-					end
-
-					if bestToken then
-						return "Token", bestToken.v
-					end
-
-					for k in pairs(tracked.tokens) do
-						tokenIsCached = k.Name == true
-						icon = tokenIsCached and k.Icon or k.FrontDecal.Texture
-
-						if
-							not (
-								not opts.loot2
-									and not (not autofarm.ignorehoneytokens and not opts.loot or not (icon == "rbxassetid://1472135114" or icon == "rbxassetid://2028574353"))
-								or not (
-									(
-										not opts.checkheight
-										or math.abs(k.Position.Y - context.getRootPart().Position.Y) < 6
-									)
-									and not (
-										(not opts.ignorefield or context.getFieldAt(k.Position))
-											and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
-										or not (not opts.avoid or not context.isPathClear(k.Position, opts.avoid))
-									)
-								)
-							)
-						then
-							tokenDistance = context.distanceTo(k.Position, true)
-
-							if
-								not opts.ignoreprio
-								and (not bestToken or tokenDistance < bestToken.d)
-								and not (
-									(not tokenIsCached or not k.Rainbow)
-									and not (
-										not tokenIsCached and k:FindFirstChild("Spots")
-										or not (
-											(
-												not opts.loot
-												or not context.tokenPriority.sprout[string.match(icon, "%d+")]
-											)
-											and not (
-												not opts.loot
-												and context.tokenPriority.autofarm[string.match(icon, "%d+")]
-											)
-										)
-									)
-								)
-							then
-								bestToken = { d = tokenDistance, v = k }
-							elseif not opts.range or (opts.origin - k.Position).magnitude < opts.range then
-								buffName = context.buffNames[icon]
-								buffTimeLeft = nil
-
-								if buffName then
-									buffTile = context.secureCall()(context.gameApi().BuffTile, buffName)
-
-									if buffTile then
-										timerStart = buffTile.TimerStart
-										timerDur = buffTile.TimerDur
-										buffTimeLeft = (buffTile.TimerDur - (os.time() - timerStart)) / timerDur
-									end
-								end
+								bubbleDistance = context.distanceTo(k.Position, true)
 
 								if
-									(
-										not fallbackToken
-										or not (
-											(
-												not buffTimeLeft
-												or not (
-													not fallbackToken.timeleft
-													or buffTimeLeft < fallbackToken.timeleft
-												)
-											)
-											and not (not fallbackToken.timeleft and tokenDistance < fallbackToken.d)
-										)
-									)
-									and not (
-										not opts.loot
-										and not opts.skipoverlap
-										and not (
-											not context.cfg().autofarm.farmballoons2
-												and not context.cfg().autofarm.farmmarks
-											or context.questTasks:check(k.Position)
-										)
-									)
+									canReachBubble(k, bubbleDistance)
+									and (not bestTarget or bubbleDistance < bestTarget.d)
 								then
-									fallbackToken = { d = tokenDistance, v = k, timeleft = buffTimeLeft }
+									bestTarget = { d = bubbleDistance, v = k }
 								end
 							end
 						end
 					end
 
-					if bestToken then
-						return "Token", bestToken.v
+					if bestTarget then
+						return "Bubble", bestTarget.v
 					end
+				end
 
-					if not opts.loot then
-						if autofarm.farmclouds then
-							scale = context.buffs().Cloud and context.buffs().Cloud.Size.Y.Scale or 0
+				if autofarm.farmfires then
+					scale2 = context.buffs().Flame and context.buffs().Flame.Size.Y.Scale or 0
 
-							if scale < 0.25 then
-								for k in pairs(tracked.clouds) do
-									if
-										not (
-											(not opts.ignorefield or context.getFieldAt(k.Plane.Position))
-												and not (not opts.ignorefield and context.getFieldAt(k.Plane.Position) == context.currentField())
-											or not (
-												not opts.avoid or not context.isPathClear(k.Plane.Position, opts.avoid)
-											)
-										)
-									then
-										cloudDistance = context.distanceTo(k.Plane.Position, true)
-
-										if not bestTarget or cloudDistance < bestTarget.d then
-											bestTarget = { d = cloudDistance, v = k.Plane }
-										end
-									end
-								end
-
-								if bestTarget then
-									return "Cloud", bestTarget.v
-								end
-							end
+					if scale2 < 0.85 then
+						local flameKind, flameTarget = pickFlameCluster(opts, tracked)
+						if flameKind then
+							return flameKind, flameTarget
 						end
-
-						if autofarm.farmfuzzbombs then
-							for k in pairs(tracked.fuzzbombs) do
-								if
-									not (
-										not k:FindFirstChild("Plane")
-										or not (
-											(not opts.range or (opts.origin - k.Plane.Position).magnitude < opts.range)
-											and not (
-												(not opts.ignorefield or context.getFieldAt(k.Plane.Position))
-													and not (not opts.ignorefield and context.getFieldAt(
-														k.Plane.Position
-													) == context.currentField())
-												or not (
-													not opts.avoid
-													or not context.isPathClear(k.Plane.Position, opts.avoid)
-												)
-											)
-										)
-									)
-								then
-									fuzzDistance = context.distanceTo(k.Plane.Position, true)
-
-									if not bestTarget or fuzzDistance < bestTarget.d then
-										bestTarget = { d = fuzzDistance, v = k.Plane }
-									end
-								end
+					elseif not (not autofarm.autoscorchingstar or not context.buffs()["Scorching Star Aura"]) then
+						if context.cfg().autofarm.scorchingscore == 0 then
+							local flameKind, flameTarget = pickFlameCluster(opts, tracked)
+							if flameKind then
+								return flameKind, flameTarget
 							end
+						else
+							scorchingStacks = tonumber(string.match(context.buffs()["Scorching Star Aura"].Text, "%d+"))
+								or 0
 
-							if bestTarget then
-								return "Fuzz", bestTarget.v
-							end
-						end
-
-						if
-							not (
-								not autofarm.farmbubbles
-								and (
-									not autofarm.autopopstar
-									or not context.buffs()["Pop Star Aura"] and not context.buffs()["Tidal Surge"]
-								)
-							)
-						then
-							for k, bubble in pairs(tracked.bubbles) do
-								if type(k) == "number" then
-									k = bubble
-								end
-
-								if not opts.range or (opts.origin - k.Position).magnitude < opts.range then
-									if not opts.ignorefield or context.getFieldAt(k.Position) then
-										if opts.ignorefield then
-											continue
-										end
-
-										if context.getFieldAt(k.Position) ~= context.currentField() then
-											continue
-										end
-									end
-
-									if not opts.avoid or not context.isPathClear(k.Position, opts.avoid) then
-										bubbleDistance = context.distanceTo(k.Position, true)
-
-										if
-											canReachBubble(k, bubbleDistance)
-											and (not bestTarget or bubbleDistance < bestTarget.d)
-										then
-											bestTarget = { d = bubbleDistance, v = k }
-										end
-									end
-								end
-							end
-
-							if bestTarget then
-								return "Bubble", bestTarget.v
-							end
-						end
-
-						if autofarm.farmfires then
-							scale2 = context.buffs().Flame and context.buffs().Flame.Size.Y.Scale or 0
-
-							if scale2 < 0.85 then
+							if scorchingStacks < context.cfg().autofarm.scorchingscore then
 								local flameKind, flameTarget = pickFlameCluster(opts, tracked)
 								if flameKind then
 									return flameKind, flameTarget
 								end
-							elseif
-								not (not autofarm.autoscorchingstar or not context.buffs()["Scorching Star Aura"])
-							then
-								if context.cfg().autofarm.scorchingscore == 0 then
-									flameClusters = {}
-									bestCluster = nil
-
-									for k, flame in pairs(tracked.flames) do
-										flameIsObject = type(flame) ~= "number"
-
-										if flameIsObject then
-											k = flame
-										end
-
-										if
-											(
-												not flameIsObject
-													and not (not k:FindFirstChild("PF") or not (k.PF.Size.Keypoints[1].Value > 1.4))
-												or not (not flameIsObject or not (k.Size > 1.4))
-											)
-											and (not opts.range or (opts.origin - k.Position).magnitude < opts.range)
-											and not (
-												(not opts.ignorefield or context.getFieldAt(k.Position))
-													and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
-												or not (
-													not opts.avoid or not context.isPathClear(k.Position, opts.avoid)
-												)
-											)
-										then
-											joinedCluster = nil
-
-											for k2, cluster in pairs(flameClusters) do
-												if (cluster[1].Position - k.Position).magnitude < 15 then
-													table.insert(flameClusters[k2], k)
-													joinedCluster = true
-													break
-												end
-											end
-
-											if not joinedCluster then
-												table.insert(flameClusters, { k })
-											end
-										else
-											tracked.flames[k] = nil
-											tracked.flames[k.Position] = nil
-										end
-									end
-
-									for _, cluster in pairs(flameClusters) do
-										if not bestCluster or bestCluster[2] < #cluster then
-											bestCluster = { cluster[1], #cluster }
-										end
-									end
-
-									if bestCluster then
-										return "Flame", bestCluster[1]
-									end
-								else
-									scorchingStacks = tonumber(
-										string.match(context.buffs()["Scorching Star Aura"].Text, "%d+")
-									) or 0
-
-									if scorchingStacks < context.cfg().autofarm.scorchingscore then
-										flameClusters = {}
-										bestCluster = nil
-
-										for k, flame in pairs(tracked.flames) do
-											flameIsObject = type(flame) ~= "number"
-
-											if flameIsObject then
-												k = flame
-											end
-
-											if
-												(
-													not flameIsObject
-														and not (not k:FindFirstChild("PF") or not (k.PF.Size.Keypoints[1].Value > 1.4))
-													or not (not flameIsObject or not (k.Size > 1.4))
-												)
-												and (not opts.range or (opts.origin - k.Position).magnitude < opts.range)
-												and not (
-													(not opts.ignorefield or context.getFieldAt(k.Position))
-														and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
-													or not (
-														not opts.avoid
-														or not context.isPathClear(k.Position, opts.avoid)
-													)
-												)
-											then
-												joinedCluster = nil
-
-												for k2, cluster in pairs(flameClusters) do
-													if (cluster[1].Position - k.Position).magnitude < 15 then
-														table.insert(flameClusters[k2], k)
-														joinedCluster = true
-														break
-													end
-												end
-
-												if not joinedCluster then
-													table.insert(flameClusters, { k })
-												end
-											else
-												tracked.flames[k] = nil
-												tracked.flames[k.Position] = nil
-											end
-										end
-
-										for _, cluster in pairs(flameClusters) do
-											if not bestCluster or bestCluster[2] < #cluster then
-												bestCluster = { cluster[1], #cluster }
-											end
-										end
-
-										if bestCluster then
-											return "Flame", bestCluster[1]
-										end
-									end
-								end
-							end
-						elseif not (not autofarm.autoscorchingstar or not context.buffs()["Scorching Star Aura"]) then
-							if context.cfg().autofarm.scorchingscore == 0 then
-								local flameKind, flameTarget = pickFlameCluster(opts, tracked)
-								if flameKind then
-									return flameKind, flameTarget
-								end
-							else
-								scorchingStacks = tonumber(
-									string.match(context.buffs()["Scorching Star Aura"].Text, "%d+")
-								) or 0
-
-								if scorchingStacks < context.cfg().autofarm.scorchingscore then
-									flameClusters = {}
-									bestCluster = nil
-
-									for k, flame in pairs(tracked.flames) do
-										flameIsObject = type(flame) ~= "number"
-
-										if flameIsObject then
-											k = flame
-										end
-
-										if
-											(
-												not flameIsObject
-													and not (not k:FindFirstChild("PF") or not (k.PF.Size.Keypoints[1].Value > 1.4))
-												or not (not flameIsObject or not (k.Size > 1.4))
-											)
-											and (not opts.range or (opts.origin - k.Position).magnitude < opts.range)
-											and not (
-												(not opts.ignorefield or context.getFieldAt(k.Position))
-													and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
-												or not (
-													not opts.avoid or not context.isPathClear(k.Position, opts.avoid)
-												)
-											)
-										then
-											joinedCluster = nil
-
-											for k2, cluster in pairs(flameClusters) do
-												if (cluster[1].Position - k.Position).magnitude < 15 then
-													table.insert(flameClusters[k2], k)
-													joinedCluster = true
-													break
-												end
-											end
-
-											if not joinedCluster then
-												table.insert(flameClusters, { k })
-											end
-										else
-											tracked.flames[k] = nil
-											tracked.flames[k.Position] = nil
-										end
-									end
-
-									for _, cluster in pairs(flameClusters) do
-										if not bestCluster or bestCluster[2] < #cluster then
-											bestCluster = { cluster[1], #cluster }
-										end
-									end
-
-									if bestCluster then
-										return "Flame", bestCluster[1]
-									end
-								end
-							end
-						end
-
-						if autofarm.farmtriangulate then
-							for k in pairs(tracked.triangulate) do
-								if
-									(not opts.range or (opts.origin - k.Position).magnitude < opts.range)
-									and not (
-										(not opts.ignorefield or context.getFieldAt(k.Position))
-											and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
-										or not (not opts.avoid or not context.isPathClear(k.Position, opts.avoid))
-									)
-								then
-									return "Triangulate"
-								end
 							end
 						end
 					end
+				elseif not (not autofarm.autoscorchingstar or not context.buffs()["Scorching Star Aura"]) then
+					if context.cfg().autofarm.scorchingscore == 0 then
+						local flameKind, flameTarget = pickFlameCluster(opts, tracked)
+						if flameKind then
+							return flameKind, flameTarget
+						end
+					else
+						scorchingStacks = tonumber(string.match(context.buffs()["Scorching Star Aura"].Text, "%d+"))
+							or 0
 
-					if fallbackToken then
-						return "Token", fallbackToken.v
-					end
-
-					if not opts.loot and autofarm.farmleaves then
-						for k in pairs(tracked.leaves) do
-							if
-								(not opts.range or (opts.origin - k.Position).magnitude < opts.range)
-								and not (
-									(not opts.ignorefield or context.getFieldAt(k.Position))
-										and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
-									or not (not opts.avoid or not context.isPathClear(k.Position, opts.avoid))
-								)
-							then
-								leafDistance = context.distanceTo(k.Position, true)
-
-								if not bestTarget or leafDistance < bestTarget.d then
-									bestTarget = { d = leafDistance, v = k }
-								end
+						if scorchingStacks < context.cfg().autofarm.scorchingscore then
+							local flameKind, flameTarget = pickFlameCluster(opts, tracked)
+							if flameKind then
+								return flameKind, flameTarget
 							end
 						end
+					end
+				end
 
-						if bestTarget then
-							return "Leaf", bestTarget.v
+				if autofarm.farmtriangulate then
+					for k in pairs(tracked.triangulate) do
+						if
+							(not opts.range or (opts.origin - k.Position).magnitude < opts.range)
+							and not (
+								(not opts.ignorefield or context.getFieldAt(k.Position))
+									and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
+								or not (not opts.avoid or not context.isPathClear(k.Position, opts.avoid))
+							)
+						then
+							return "Triangulate"
 						end
 					end
+				end
+			end
 
-					return
+			if fallbackToken then
+				return "Token", fallbackToken.v
+			end
+
+			if not opts.loot and autofarm.farmleaves then
+				for k in pairs(tracked.leaves) do
+					if
+						(not opts.range or (opts.origin - k.Position).magnitude < opts.range)
+						and not (
+							(not opts.ignorefield or context.getFieldAt(k.Position))
+								and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
+							or not (not opts.avoid or not context.isPathClear(k.Position, opts.avoid))
+						)
+					then
+						leafDistance = context.distanceTo(k.Position, true)
+
+						if not bestTarget or leafDistance < bestTarget.d then
+							bestTarget = { d = leafDistance, v = k }
+						end
+					end
+				end
+
+				if bestTarget then
+					return "Leaf", bestTarget.v
+				end
+			end
+
+			return
+		end
+
+		opts.origin = bestBloom.v.Position
+		opts.range = 25
+
+		for k in pairs(tracked.tokenlink) do
+			if not opts.checkheight or math.abs(k.Position.Y - context.getRootPart().Position.Y) < 6 then
+				if not opts.ignorefield or context.getFieldAt(k.Position) then
+					if opts.ignorefield then
+						continue
+					end
+
+					if context.getFieldAt(k.Position) ~= context.currentField() then
+						continue
+					end
+				end
+
+				if not opts.avoid or not context.isPathClear(k.Position, opts.avoid) then
+					linkDistance = context.distanceTo(k.Position, true)
+
+					if not bestToken or linkDistance < bestToken.d then
+						bestToken = { d = linkDistance, v = k }
+					end
 				end
 			end
 		end
+
+		if bestToken then
+			return "Token", bestToken.v
+		end
+
+		for k in pairs(tracked.tokens) do
+			tokenIsCached = k.Name == true
+			icon = tokenIsCached and k.Icon or k.FrontDecal.Texture
+
+			if
+				not (
+					not opts.loot2
+						and not (not autofarm.ignorehoneytokens and not opts.loot or not (icon == "rbxassetid://1472135114" or icon == "rbxassetid://2028574353"))
+					or not (
+						(not opts.checkheight or math.abs(k.Position.Y - context.getRootPart().Position.Y) < 6)
+						and not (
+							(not opts.ignorefield or context.getFieldAt(k.Position))
+								and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
+							or not (not opts.avoid or not context.isPathClear(k.Position, opts.avoid))
+						)
+					)
+				)
+			then
+				tokenDistance = context.distanceTo(k.Position, true)
+
+				if
+					not opts.ignoreprio
+					and (not bestToken or tokenDistance < bestToken.d)
+					and not (
+						(not tokenIsCached or not k.Rainbow)
+						and not (
+							not tokenIsCached and k:FindFirstChild("Spots")
+							or not (
+								(not opts.loot or not context.tokenPriority.sprout[string.match(icon, "%d+")])
+								and not (not opts.loot and context.tokenPriority.autofarm[string.match(icon, "%d+")])
+							)
+						)
+					)
+				then
+					bestToken = { d = tokenDistance, v = k }
+				elseif not opts.range or (opts.origin - k.Position).magnitude < opts.range then
+					buffName = context.buffNames[icon]
+					buffTimeLeft = nil
+
+					if buffName then
+						buffTile = context.secureCall()(context.gameApi().BuffTile, buffName)
+
+						if buffTile then
+							timerStart = buffTile.TimerStart
+							timerDur = buffTile.TimerDur
+							buffTimeLeft = (buffTile.TimerDur - (os.time() - timerStart)) / timerDur
+						end
+					end
+
+					if
+						(
+							not fallbackToken
+							or not (
+								(
+									not buffTimeLeft
+									or not (not fallbackToken.timeleft or buffTimeLeft < fallbackToken.timeleft)
+								)
+								and not (not fallbackToken.timeleft and tokenDistance < fallbackToken.d)
+							)
+						)
+						and not (
+							not opts.loot
+							and not opts.skipoverlap
+							and not (
+								not context.cfg().autofarm.farmballoons2 and not context.cfg().autofarm.farmmarks
+								or context.questTasks:check(k.Position)
+							)
+						)
+					then
+						fallbackToken = { d = tokenDistance, v = k, timeleft = buffTimeLeft }
+					end
+				end
+			end
+		end
+
+		if bestToken then
+			return "Token", bestToken.v
+		end
+
+		if not opts.loot then
+			if autofarm.farmclouds then
+				scale = context.buffs().Cloud and context.buffs().Cloud.Size.Y.Scale or 0
+
+				if scale < 0.25 then
+					for k in pairs(tracked.clouds) do
+						if
+							not (
+								(not opts.ignorefield or context.getFieldAt(k.Plane.Position))
+									and not (not opts.ignorefield and context.getFieldAt(k.Plane.Position) == context.currentField())
+								or not (not opts.avoid or not context.isPathClear(k.Plane.Position, opts.avoid))
+							)
+						then
+							cloudDistance = context.distanceTo(k.Plane.Position, true)
+
+							if not bestTarget or cloudDistance < bestTarget.d then
+								bestTarget = { d = cloudDistance, v = k.Plane }
+							end
+						end
+					end
+
+					if bestTarget then
+						return "Cloud", bestTarget.v
+					end
+				end
+			end
+
+			if autofarm.farmfuzzbombs then
+				for k in pairs(tracked.fuzzbombs) do
+					if
+						not (
+							not k:FindFirstChild("Plane")
+							or not (
+								(not opts.range or (opts.origin - k.Plane.Position).magnitude < opts.range)
+								and not (
+									(not opts.ignorefield or context.getFieldAt(k.Plane.Position))
+										and not (not opts.ignorefield and context.getFieldAt(k.Plane.Position) == context.currentField())
+									or not (not opts.avoid or not context.isPathClear(k.Plane.Position, opts.avoid))
+								)
+							)
+						)
+					then
+						fuzzDistance = context.distanceTo(k.Plane.Position, true)
+
+						if not bestTarget or fuzzDistance < bestTarget.d then
+							bestTarget = { d = fuzzDistance, v = k.Plane }
+						end
+					end
+				end
+
+				if bestTarget then
+					return "Fuzz", bestTarget.v
+				end
+			end
+
+			if
+				not (
+					not autofarm.farmbubbles
+					and (
+						not autofarm.autopopstar
+						or not context.buffs()["Pop Star Aura"] and not context.buffs()["Tidal Surge"]
+					)
+				)
+			then
+				for k, bubble in pairs(tracked.bubbles) do
+					if type(k) == "number" then
+						k = bubble
+					end
+
+					if not opts.range or (opts.origin - k.Position).magnitude < opts.range then
+						if not opts.ignorefield or context.getFieldAt(k.Position) then
+							if opts.ignorefield then
+								continue
+							end
+
+							if context.getFieldAt(k.Position) ~= context.currentField() then
+								continue
+							end
+						end
+
+						if not opts.avoid or not context.isPathClear(k.Position, opts.avoid) then
+							bubbleDistance = context.distanceTo(k.Position, true)
+
+							if
+								canReachBubble(k, bubbleDistance)
+								and (not bestTarget or bubbleDistance < bestTarget.d)
+							then
+								bestTarget = { d = bubbleDistance, v = k }
+							end
+						end
+					end
+				end
+
+				if bestTarget then
+					return "Bubble", bestTarget.v
+				end
+			end
+
+			if autofarm.farmfires then
+				scale2 = context.buffs().Flame and context.buffs().Flame.Size.Y.Scale or 0
+
+				if scale2 < 0.85 then
+					local flameKind, flameTarget = pickFlameCluster(opts, tracked)
+					if flameKind then
+						return flameKind, flameTarget
+					end
+				elseif not (not autofarm.autoscorchingstar or not context.buffs()["Scorching Star Aura"]) then
+					if context.cfg().autofarm.scorchingscore == 0 then
+						local flameKind, flameTarget = pickFlameCluster(opts, tracked)
+						if flameKind then
+							return flameKind, flameTarget
+						end
+					else
+						scorchingStacks = tonumber(string.match(context.buffs()["Scorching Star Aura"].Text, "%d+"))
+							or 0
+
+						if scorchingStacks < context.cfg().autofarm.scorchingscore then
+							local flameKind, flameTarget = pickFlameCluster(opts, tracked)
+							if flameKind then
+								return flameKind, flameTarget
+							end
+						end
+					end
+				end
+			elseif not (not autofarm.autoscorchingstar or not context.buffs()["Scorching Star Aura"]) then
+				if context.cfg().autofarm.scorchingscore == 0 then
+					local flameKind, flameTarget = pickFlameCluster(opts, tracked)
+					if flameKind then
+						return flameKind, flameTarget
+					end
+				else
+					scorchingStacks = tonumber(string.match(context.buffs()["Scorching Star Aura"].Text, "%d+")) or 0
+
+					if scorchingStacks < context.cfg().autofarm.scorchingscore then
+						local flameKind, flameTarget = pickFlameCluster(opts, tracked)
+						if flameKind then
+							return flameKind, flameTarget
+						end
+					end
+				end
+			end
+
+			if autofarm.farmtriangulate then
+				for k in pairs(tracked.triangulate) do
+					if
+						(not opts.range or (opts.origin - k.Position).magnitude < opts.range)
+						and not (
+							(not opts.ignorefield or context.getFieldAt(k.Position))
+								and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
+							or not (not opts.avoid or not context.isPathClear(k.Position, opts.avoid))
+						)
+					then
+						return "Triangulate"
+					end
+				end
+			end
+		end
+
+		if fallbackToken then
+			return "Token", fallbackToken.v
+		end
+
+		if not opts.loot and autofarm.farmleaves then
+			for k in pairs(tracked.leaves) do
+				if
+					(not opts.range or (opts.origin - k.Position).magnitude < opts.range)
+					and not (
+						(not opts.ignorefield or context.getFieldAt(k.Position))
+							and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
+						or not (not opts.avoid or not context.isPathClear(k.Position, opts.avoid))
+					)
+				then
+					leafDistance = context.distanceTo(k.Position, true)
+
+					if not bestTarget or leafDistance < bestTarget.d then
+						bestTarget = { d = leafDistance, v = k }
+					end
+				end
+			end
+
+			if bestTarget then
+				return "Leaf", bestTarget.v
+			end
+		end
+
+		return
+	end
+end
+
+end
+__ratlas_modules[88] = function()
+return function(context, targets, pickOrdinary, pickFlameCluster, canReachBubble)
+	local pickPrecise = targets.precise
+	local pickShower = targets.shower
+	local pickPetal = targets.petal
+	local pickBloom = targets.bloom
+	local pickCoconut = targets.coconut
+	local pickPuppyBall = targets.puppyBall
+	local pickDigitalMorphs = targets.digitalMorphs
+	local pickDigitalTokens = targets.digitalTokens
+
+	return function(
+		opts,
+		view,
+		tracked,
+		autofarm,
+		bestToken,
+		fallbackToken,
+		bestTarget,
+		preciseCount,
+		bestPrecise,
+		scorchingStarAura,
+		standInPrecise,
+		bestBloom
+	)
+		local linkDistance, tokenIsCached, icon, tokenDistance, buffName, buffTimeLeft, buffTile, timerStart, timerDur, scale, cloudDistance, fuzzDistance, bubbleDistance, scorchingStacks, scale2, leafDistance
+
+		preciseCount, bestPrecise, scorchingStarAura =
+			pickPrecise(opts, tracked, autofarm, preciseCount, bestPrecise, scorchingStarAura, standInPrecise)
+
+		do
+			local showerKind, showerTarget, nextBestTarget = pickShower(opts, tracked, autofarm, bestTarget)
+			if showerKind then
+				return showerKind, showerTarget
+			end
+			bestTarget = nextBestTarget
+		end
+
+		if not (not bestPrecise or not (bestPrecise.name == "Precise" or not not (preciseCount > 2))) then
+			return bestPrecise.name, bestPrecise.v
+		end
+
+		do
+			local morphKind, morphTarget = pickDigitalMorphs(opts, tracked, autofarm)
+			if morphKind then
+				return morphKind, morphTarget
+			end
+		end
+
+		do
+			local petalKind, petalTarget, nextBestTarget = pickPetal(opts, tracked, autofarm, bestTarget)
+			if petalKind then
+				return petalKind, petalTarget
+			end
+			bestTarget = nextBestTarget
+		end
+
+		do
+			local digitalKind, digitalTarget, nextBestTarget = pickDigitalTokens(opts, tracked, autofarm, bestTarget)
+			if digitalKind then
+				return digitalKind, digitalTarget
+			end
+			bestTarget = nextBestTarget
+		end
+
+		do
+			local puppyKind, puppyTarget = pickPuppyBall(opts, tracked, autofarm)
+			if puppyKind then
+				return puppyKind, puppyTarget
+			end
+		end
+
+		do
+			local coconutKind, coconutTarget, nextBestTarget = pickCoconut(opts, tracked, autofarm, bestTarget)
+			if coconutKind then
+				return coconutKind, coconutTarget
+			end
+			bestTarget = nextBestTarget
+		end
+
+		local lob = not view and context.pickLob(opts)
+		if lob then
+			return "Lob", lob
+		end
+
+		if
+			not opts.blooms
+			or not (
+				not opts.origin
+				and not opts.range
+				and (not autofarm.autoscorchingstar or not context.buffs()["Scorching Star Aura"])
+			)
+		then
+			return pickOrdinary(opts, tracked, autofarm, bestToken, fallbackToken, bestTarget)
+		end
+
+		bestBloom = nil
+
+		bestBloom = pickBloom(opts, tracked, bestBloom)
+
+		if not bestBloom then
+			return pickOrdinary(opts, tracked, autofarm, bestToken, fallbackToken, bestTarget)
+		end
+
+		opts.origin = bestBloom.v.Position
+		opts.range = 25
+
+		for k in pairs(tracked.tokenlink) do
+			if not opts.checkheight or math.abs(k.Position.Y - context.getRootPart().Position.Y) < 6 then
+				if not opts.ignorefield or context.getFieldAt(k.Position) then
+					if opts.ignorefield then
+						continue
+					end
+
+					if context.getFieldAt(k.Position) ~= context.currentField() then
+						continue
+					end
+				end
+
+				if not opts.avoid or not context.isPathClear(k.Position, opts.avoid) then
+					linkDistance = context.distanceTo(k.Position, true)
+
+					if not bestToken or linkDistance < bestToken.d then
+						bestToken = { d = linkDistance, v = k }
+					end
+				end
+			end
+		end
+
+		if bestToken then
+			return "Token", bestToken.v
+		end
+
+		for k in pairs(tracked.tokens) do
+			tokenIsCached = k.Name == true
+			icon = tokenIsCached and k.Icon or k.FrontDecal.Texture
+
+			if
+				not (
+					not opts.loot2
+						and not (not autofarm.ignorehoneytokens and not opts.loot or not (icon == "rbxassetid://1472135114" or icon == "rbxassetid://2028574353"))
+					or not (
+						(not opts.checkheight or math.abs(k.Position.Y - context.getRootPart().Position.Y) < 6)
+						and not (
+							(not opts.ignorefield or context.getFieldAt(k.Position))
+								and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
+							or not (not opts.avoid or not context.isPathClear(k.Position, opts.avoid))
+						)
+					)
+				)
+			then
+				tokenDistance = context.distanceTo(k.Position, true)
+
+				if
+					not opts.ignoreprio
+					and (not bestToken or tokenDistance < bestToken.d)
+					and not (
+						(not tokenIsCached or not k.Rainbow)
+						and not (
+							not tokenIsCached and k:FindFirstChild("Spots")
+							or not (
+								(not opts.loot or not context.tokenPriority.sprout[string.match(icon, "%d+")])
+								and not (not opts.loot and context.tokenPriority.autofarm[string.match(icon, "%d+")])
+							)
+						)
+					)
+				then
+					bestToken = { d = tokenDistance, v = k }
+				elseif not opts.range or (opts.origin - k.Position).magnitude < opts.range then
+					buffName = context.buffNames[icon]
+					buffTimeLeft = nil
+
+					if buffName then
+						buffTile = context.secureCall()(context.gameApi().BuffTile, buffName)
+
+						if buffTile then
+							timerStart = buffTile.TimerStart
+							timerDur = buffTile.TimerDur
+							buffTimeLeft = (buffTile.TimerDur - (os.time() - timerStart)) / timerDur
+						end
+					end
+
+					if
+						(
+							not fallbackToken
+							or not (
+								(
+									not buffTimeLeft
+									or not (not fallbackToken.timeleft or buffTimeLeft < fallbackToken.timeleft)
+								) and not (not fallbackToken.timeleft and tokenDistance < fallbackToken.d)
+							)
+						)
+						and not (
+							not opts.loot
+							and not opts.skipoverlap
+							and not (
+								not context.cfg().autofarm.farmballoons2 and not context.cfg().autofarm.farmmarks
+								or context.questTasks:check(k.Position)
+							)
+						)
+					then
+						fallbackToken = { d = tokenDistance, v = k, timeleft = buffTimeLeft }
+					end
+				end
+			end
+		end
+
+		if bestToken then
+			return "Token", bestToken.v
+		end
+
+		if not opts.loot then
+			if autofarm.farmclouds then
+				scale = context.buffs().Cloud and context.buffs().Cloud.Size.Y.Scale or 0
+
+				if scale < 0.25 then
+					for k in pairs(tracked.clouds) do
+						if
+							not (
+								(not opts.ignorefield or context.getFieldAt(k.Plane.Position))
+									and not (not opts.ignorefield and context.getFieldAt(k.Plane.Position) == context.currentField())
+								or not (not opts.avoid or not context.isPathClear(k.Plane.Position, opts.avoid))
+							)
+						then
+							cloudDistance = context.distanceTo(k.Plane.Position, true)
+
+							if not bestTarget or cloudDistance < bestTarget.d then
+								bestTarget = { d = cloudDistance, v = k.Plane }
+							end
+						end
+					end
+
+					if bestTarget then
+						return "Cloud", bestTarget.v
+					end
+				end
+			end
+
+			if autofarm.farmfuzzbombs then
+				for k in pairs(tracked.fuzzbombs) do
+					if
+						not (
+							not k:FindFirstChild("Plane")
+							or not (
+								(not opts.range or (opts.origin - k.Plane.Position).magnitude < opts.range)
+								and not (
+									(not opts.ignorefield or context.getFieldAt(k.Plane.Position))
+										and not (not opts.ignorefield and context.getFieldAt(k.Plane.Position) == context.currentField())
+									or not (not opts.avoid or not context.isPathClear(k.Plane.Position, opts.avoid))
+								)
+							)
+						)
+					then
+						fuzzDistance = context.distanceTo(k.Plane.Position, true)
+
+						if not bestTarget or fuzzDistance < bestTarget.d then
+							bestTarget = { d = fuzzDistance, v = k.Plane }
+						end
+					end
+				end
+
+				if bestTarget then
+					return "Fuzz", bestTarget.v
+				end
+			end
+
+			if
+				not (
+					not autofarm.farmbubbles
+					and (
+						not autofarm.autopopstar
+						or not context.buffs()["Pop Star Aura"] and not context.buffs()["Tidal Surge"]
+					)
+				)
+			then
+				for k, bubble in pairs(tracked.bubbles) do
+					if type(k) == "number" then
+						k = bubble
+					end
+
+					if not opts.range or (opts.origin - k.Position).magnitude < opts.range then
+						if not opts.ignorefield or context.getFieldAt(k.Position) then
+							if opts.ignorefield then
+								continue
+							end
+
+							if context.getFieldAt(k.Position) ~= context.currentField() then
+								continue
+							end
+						end
+
+						if not opts.avoid or not context.isPathClear(k.Position, opts.avoid) then
+							bubbleDistance = context.distanceTo(k.Position, true)
+
+							if
+								canReachBubble(k, bubbleDistance)
+								and (not bestTarget or bubbleDistance < bestTarget.d)
+							then
+								bestTarget = { d = bubbleDistance, v = k }
+							end
+						end
+					end
+				end
+
+				if bestTarget then
+					return "Bubble", bestTarget.v
+				end
+			end
+
+			if autofarm.farmfires then
+				scale2 = context.buffs().Flame and context.buffs().Flame.Size.Y.Scale or 0
+
+				if scale2 < 0.85 then
+					local flameKind, flameTarget = pickFlameCluster(opts, tracked)
+					if flameKind then
+						return flameKind, flameTarget
+					end
+				elseif not (not autofarm.autoscorchingstar or not context.buffs()["Scorching Star Aura"]) then
+					if context.cfg().autofarm.scorchingscore == 0 then
+						local flameKind, flameTarget = pickFlameCluster(opts, tracked)
+						if flameKind then
+							return flameKind, flameTarget
+						end
+					else
+						scorchingStacks = tonumber(string.match(context.buffs()["Scorching Star Aura"].Text, "%d+"))
+							or 0
+
+						if scorchingStacks < context.cfg().autofarm.scorchingscore then
+							local flameKind, flameTarget = pickFlameCluster(opts, tracked)
+							if flameKind then
+								return flameKind, flameTarget
+							end
+						end
+					end
+				end
+			elseif not (not autofarm.autoscorchingstar or not context.buffs()["Scorching Star Aura"]) then
+				if context.cfg().autofarm.scorchingscore == 0 then
+					local flameKind, flameTarget = pickFlameCluster(opts, tracked)
+					if flameKind then
+						return flameKind, flameTarget
+					end
+				else
+					scorchingStacks = tonumber(string.match(context.buffs()["Scorching Star Aura"].Text, "%d+")) or 0
+
+					if scorchingStacks < context.cfg().autofarm.scorchingscore then
+						local flameKind, flameTarget = pickFlameCluster(opts, tracked)
+						if flameKind then
+							return flameKind, flameTarget
+						end
+					end
+				end
+			end
+
+			if autofarm.farmtriangulate then
+				for k in pairs(tracked.triangulate) do
+					if
+						(not opts.range or (opts.origin - k.Position).magnitude < opts.range)
+						and not (
+							(not opts.ignorefield or context.getFieldAt(k.Position))
+								and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
+							or not (not opts.avoid or not context.isPathClear(k.Position, opts.avoid))
+						)
+					then
+						return "Triangulate"
+					end
+				end
+			end
+		end
+
+		if fallbackToken then
+			return "Token", fallbackToken.v
+		end
+
+		if not opts.loot and autofarm.farmleaves then
+			for k in pairs(tracked.leaves) do
+				if
+					(not opts.range or (opts.origin - k.Position).magnitude < opts.range)
+					and not (
+						(not opts.ignorefield or context.getFieldAt(k.Position))
+							and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
+						or not (not opts.avoid or not context.isPathClear(k.Position, opts.avoid))
+					)
+				then
+					leafDistance = context.distanceTo(k.Position, true)
+
+					if not bestTarget or leafDistance < bestTarget.d then
+						bestTarget = { d = leafDistance, v = k }
+					end
+				end
+			end
+
+			if bestTarget then
+				return "Leaf", bestTarget.v
+			end
+		end
+
+		return
+	end
+end
+
+end
+__ratlas_modules[89] = function()
+return function(context, targets, pickFlameCluster, canReachBubble)
+	local pickPrecise = targets.precise
+	local pickShower = targets.shower
+	local pickPetal = targets.petal
+	local pickBloom = targets.bloom
+	local pickCoconut = targets.coconut
+	local pickPuppyBall = targets.puppyBall
+	local pickDigitalMorphsFinal = targets.digitalMorphsFinal
+	local pickDigitalTokensFinal = targets.digitalTokensFinal
+
+	return function(
+		opts,
+		view,
+		tracked,
+		autofarm,
+		bestToken,
+		fallbackToken,
+		bestTarget,
+		preciseCount,
+		bestPrecise,
+		scorchingStarAura,
+		standInPrecise,
+		bestBloom,
+		comboamount
+	)
+		local linkDistance, tokenIsCached, icon, tokenDistance, buffName, buffTimeLeft, buffTile, timerStart, timerDur, scale, cloudDistance, fuzzDistance, bubbleDistance, scorchingStacks, scale2, leafDistance
 
 		for k in pairs(tracked.combococonuts) do
 			if
@@ -48453,346 +50466,58 @@ return function(context)
 			return "Combo Coconut", comboCoconut
 		end
 
-		if not (not standInPrecise and not autofarm.farmprecise and not autofarm.farmprecisemark) then
-			precision = context.buffs().Precision
-			preciseMarkActive = autofarm.farmprecisemark
-				and precision
-				and precision.Text.Text == "x10"
-				and precision.Percent.Size.Y.Scale > 0.5
-			preciseMarkCount = 0
+		preciseCount, bestPrecise, scorchingStarAura =
+			pickPrecise(opts, tracked, autofarm, preciseCount, bestPrecise, scorchingStarAura, standInPrecise)
 
-			if scorchingStarAura then
-				for k in pairs(tracked.precisemark) do
-					preciseMarkCount += 1
-				end
-
-				if preciseMarkCount < 3 then
-					scorchingStarAura = false
-				end
+		do
+			local showerKind, showerTarget, nextBestTarget = pickShower(opts, tracked, autofarm, bestTarget)
+			if showerKind then
+				return showerKind, showerTarget
 			end
-
-			if not context.state().precise then
-				for k in pairs(tracked.precise) do
-					preciseCount += 1
-					name = k.BrickColor.Name
-
-					if not (name == "Flint" or context.touchedMarks[k]) then
-						isPurpleMark = name == "Alder"
-						preciseKind = standInPrecise and "Precise Convert"
-							or isPurpleMark and preciseMarkActive and not scorchingStarAura and "Precise Purple"
-							or (not preciseMarkActive or scorchingStarAura) and "Precise"
-
-						if
-							(not preciseKind or preciseKind == "Precise")
-							and not isPurpleMark
-							and not (not preciseMarkActive or scorchingStarAura)
-						then
-							if not opts.avoid then
-								opts.avoid = {}
-							end
-
-							opts.avoid[k] = 7
-						end
-
-						if preciseKind then
-							if
-								not (
-									(not opts.ignorefield or context.getFieldAt(k.Position))
-										and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
-									or not (not opts.avoid or not context.isPathClear(k.Position, opts.avoid))
-								)
-							then
-								preciseDistance = context.distanceTo(k.Position, true)
-
-								if not bestPrecise or preciseDistance < bestPrecise.d then
-									bestPrecise = { name = preciseKind, d = preciseDistance, v = k }
-								end
-							end
-						end
-					end
-				end
-			else
-				for k, preciseMark in pairs(tracked.precise2) do
-					preciseCount += 1
-
-					if not preciseMark.Touched and not context.touchedMarks[preciseMark] then
-						precise2Kind = standInPrecise and "Precise2Convert"
-							or preciseMark.Mark and preciseMarkActive and not scorchingStarAura and "Precise2Purple"
-							or (not preciseMarkActive or scorchingStarAura) and "Precise2"
-
-						if precise2Kind ~= "Precise2Convert" then
-							ownGroup = tracked.precisegroup[k]
-
-							for k2, groupValue in pairs(tracked.precisegroup) do
-								if ownGroup ~= groupValue then
-									if not (not preciseMarkActive or scorchingStarAura) then
-										otherMark = tracked.precise2[k2]
-
-										if
-											not (
-												not otherMark
-												or not (
-													not otherMark.Mark
-													and not otherMark.Touched
-													and not context.touchedMarks[otherMark]
-												)
-											)
-										then
-											if not opts.avoid then
-												opts.avoid = {}
-											end
-
-											opts.avoid[otherMark] = 7
-										end
-									end
-								else
-									sameGroupMark = tracked.precise2[k2]
-
-									if
-										not (
-											not sameGroupMark or not (not sameGroupMark.Mark and sameGroupMark.Touched)
-										)
-									then
-										precise2Kind = "Precise2All"
-									end
-								end
-							end
-						end
-
-						if
-							(not precise2Kind or precise2Kind == "Precise2")
-							and not preciseMark.Mark
-							and not (not preciseMarkActive or scorchingStarAura)
-						then
-							if not opts.avoid then
-								opts.avoid = {}
-							end
-
-							opts.avoid[preciseMark] = 7
-						end
-
-						if precise2Kind then
-							if
-								not (
-									(not opts.ignorefield or context.getFieldAt(preciseMark.Position))
-										and not (not opts.ignorefield and context.getFieldAt(preciseMark.Position) == context.currentField())
-									or not (not opts.avoid or not context.isPathClear(preciseMark.Position, opts.avoid))
-								)
-							then
-								precise2Distance = context.distanceTo(preciseMark.Position, true)
-
-								if not bestPrecise or precise2Distance < bestPrecise.d then
-									bestPrecise = { name = precise2Kind, d = precise2Distance, v = preciseMark }
-								end
-							end
-						end
-					end
-				end
-			end
-		end
-
-		if not opts.nowait and autofarm.farmshowers then
-			for k, shower in pairs(tracked.showers) do
-				showerWalkTime = context.distanceTo(k.Position, true) / context.getHumanoid().WalkSpeed
-				start = k.Name == true and k.Start or shower
-				showerArrival = os.time() + showerWalkTime
-
-				if showerArrival < start + 1.9 then
-					showerScore = start + showerWalkTime + (start + 1.9 - showerArrival)
-
-					if
-						(not bestTarget or showerScore < bestTarget.score)
-						and not (
-							(not opts.ignorefield or context.getFieldAt(k.Position))
-								and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
-							or not (not opts.avoid or not context.isPathClear(k.Position, opts.avoid))
-						)
-					then
-						bestTarget = { v = k, score = showerScore }
-					end
-				end
-			end
-
-			if bestTarget then
-				return "Shower", bestTarget.v
-			end
+			bestTarget = nextBestTarget
 		end
 
 		if not (not bestPrecise or not (bestPrecise.name == "Precise" or not not (preciseCount > 2))) then
 			return bestPrecise.name, bestPrecise.v
 		end
 
-		if not (not autofarm.farmdupedtokens and not opts.dupedtokensquest) then
-			for k, smileyEntry in pairs(tracked.dupedsmiley) do
-				if type(k) == "number" then
-					k = smileyEntry
-				end
-
-				target3 = k.Position - Vector3.new(0, 10, 0)
-				if
-					not (context.cfg().autofarm.smileytime < os.clock() - (k.Name == true and k.Start or smileyEntry))
-					or (not opts.ignorefield or context.getFieldAt(target3)) and not (not opts.ignorefield and context.getFieldAt(
-						target3
-					) == context.currentField())
-					or not (not opts.avoid or not context.isPathClear(target3, opts.avoid))
-				then
-					continue
-				end
-				return "Duped Smiley", k
-			end
-
-			if not context.buffs().Bear then
-				for k, bearEntry in pairs(tracked.dupedbear) do
-					if type(k) == "number" then
-						k = bearEntry
-					end
-
-					target2 = k.Position - Vector3.new(0, 10, 0)
-					if
-						os.clock() - (k.Name == true and k.Start or bearEntry) > 10
-						and not (
-							(not opts.ignorefield or context.getFieldAt(target2))
-								and not (not opts.ignorefield and context.getFieldAt(target2) == context.currentField())
-							or not (not opts.avoid or not context.isPathClear(target2, opts.avoid))
-						)
-					then
-						return "Duped Bear", k
-					end
-				end
+		do
+			local morphKind, morphTarget = pickDigitalMorphsFinal(opts, tracked, autofarm)
+			if morphKind then
+				return morphKind, morphTarget
 			end
 		end
 
-		if not (not autofarm.farmblooms and not autofarm.farmpetals and not opts.petals) then
-			for k in pairs(tracked.petals) do
-				if not context.touchedMarks[k] and (k.Name == true or not k:FindFirstChild("CollectSound")) then
-					if
-						(not opts.ignorefield or context.getFieldAt(k.Position))
-						and (k.Name ~= true or k.ZoneName ~= context.currentFieldName())
-					then
-						if
-							k.Name == true
-							or not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
-						then
-							continue
-						end
-					end
-
-					if not opts.avoid or not context.isPathClear(k.Position, opts.avoid) then
-						petalDistance = context.distanceTo(k.Position, true)
-
-						if not bestTarget or petalDistance < bestTarget.d then
-							bestTarget = { d = petalDistance, v = k }
-						end
-					end
-				end
+		do
+			local petalKind, petalTarget, nextBestTarget = pickPetal(opts, tracked, autofarm, bestTarget)
+			if petalKind then
+				return petalKind, petalTarget
 			end
+			bestTarget = nextBestTarget
+		end
 
-			if bestTarget then
-				return "Petal", bestTarget.v
+		do
+			local digitalKind, digitalTarget, nextBestTarget =
+				pickDigitalTokensFinal(opts, tracked, autofarm, bestTarget)
+			if digitalKind then
+				return digitalKind, digitalTarget
+			end
+			bestTarget = nextBestTarget
+		end
+
+		do
+			local puppyKind, puppyTarget = pickPuppyBall(opts, tracked, autofarm)
+			if puppyKind then
+				return puppyKind, puppyTarget
 			end
 		end
 
-		if not (not autofarm.farmdupedtokens and not opts.dupedtokensquest) then
-			for k, dupedtoken in pairs(tracked.dupedtokens) do
-				if type(k) == "number" then
-					k = dupedtoken
-				end
-
-				target = k.Position - Vector3.new(0, 10, 0)
-
-				if os.clock() - (k.Name == true and k.Start or dupedtoken.time) > 2 then
-					if not opts.dupedtokensquest then
-						if
-							not context.tokenPriority.duped[string.match(
-								k.Name == true and k.Icon or dupedtoken.decal.Texture,
-								"%d+"
-							)]
-						then
-							continue
-						end
-					end
-
-					if
-						not (
-							(not opts.ignorefield or context.getFieldAt(target))
-								and not (not opts.ignorefield and context.getFieldAt(target) == context.currentField())
-							or not (not opts.avoid or not context.isPathClear(target, opts.avoid))
-						)
-					then
-						dupedDistance = context.distanceTo(target, true)
-
-						if not bestTarget or dupedDistance < bestTarget.d then
-							bestTarget = { d = dupedDistance, v = k }
-						end
-					end
-				end
+		do
+			local coconutKind, coconutTarget, nextBestTarget = pickCoconut(opts, tracked, autofarm, bestTarget)
+			if coconutKind then
+				return coconutKind, coconutTarget
 			end
-
-			if bestTarget then
-				return "Duped", bestTarget.v
-			end
-		end
-
-		if
-			not (
-				not autofarm.farmpuppyball
-				or not (
-					not context.buffs().ReindeerFetch
-					or context.buffs().ReindeerFetch.Text.Text ~= "x10"
-					or context.buffs().ReindeerFetch.Percent.Size.Y.Scale < 0.5
-				)
-			)
-		then
-			for k in pairs(tracked.puppyball) do
-				if
-					not context.touchedMarks[k]
-					and not (
-						(not opts.ignorefield or context.getFieldAt(k.Position))
-							and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
-						or not (not opts.avoid or not context.isPathClear(k.Position, opts.avoid))
-					)
-				then
-					return "Puppy Ball", k
-				end
-			end
-		end
-
-		if
-			not opts.nowait and autofarm.farmcoconuts
-			or not (
-				not context.cfg().convert.coconut
-				or not (
-					context.cfg().convert.coconutAt
-					<= context.localPlayer.CoreStats.Pollen.Value
-						/ context.localPlayer.CoreStats.Capacity.Value
-						* 100
-				)
-			)
-		then
-			for k, coconut in pairs(tracked.coconuts) do
-				coconutWalkTime = context.distanceTo(k.Position, true) / context.getHumanoid().WalkSpeed
-				start6 = k.Name == true and k.Start or coconut
-				coconutArrival = os.time() + coconutWalkTime
-
-				if coconutArrival < start6 + 2.4 then
-					coconutScore = start6 + coconutWalkTime + (start6 + 2.4 - coconutArrival)
-
-					if
-						(not bestTarget or coconutScore < bestTarget.score)
-						and not (
-							(not opts.ignorefield or context.getFieldAt(k.Position))
-								and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
-							or not (not opts.avoid or not context.isPathClear(k.Position, opts.avoid))
-						)
-					then
-						bestTarget = { v = k, score = coconutScore }
-					end
-				end
-			end
-
-			if bestTarget then
-				return "Coconut", bestTarget.v
-			end
+			bestTarget = nextBestTarget
 		end
 
 		local lob = not view and context.pickLob(opts)
@@ -49106,25 +50831,7 @@ return function(context)
 
 		bestBloom = nil
 
-		for k in pairs(tracked.blooms) do
-			Stem = k:FindFirstChild("Stem")
-
-			if
-				not (
-					not Stem
-					or (not opts.ignorefield or context.getFieldAt(Stem.Position)) and not (not opts.ignorefield and context.getFieldAt(
-						Stem.Position
-					) == context.currentField())
-					or not (not opts.avoid or not context.isPathClear(Stem.Position, opts.avoid))
-				)
-			then
-				bloomDistance = context.distanceTo(Stem.Position, true)
-
-				if not bestBloom or bloomDistance < bestBloom.d then
-					bestBloom = { d = bloomDistance, v = Stem }
-				end
-			end
-		end
+		bestBloom = pickBloom(opts, tracked, bestBloom)
 
 		if not bestBloom then
 			for k in pairs(tracked.tokenlink) do
@@ -49709,434 +51416,221 @@ return function(context)
 			end
 		end
 	end
-	return pickTargetLegacy
 end
 
 end
-__ratlas_modules[59] = function()
+__ratlas_modules[90] = function()
 return function(context)
-	return function(bubble, distance)
-		if bubble.Name ~= true or not bubble.End then
-			return true
-		end
+	local farmPriorityMasks = {
+		["Combo Coconuts"] = { combococonuts = true, comboamount = true },
+		["Showers"] = { showers = true },
+		["Precise"] = { precise = true, precise2 = true, precisegroup = true, precisemark = true },
+		["Digital Smiley"] = { dupedsmiley = true },
+		["Digital Bear Morphs"] = { dupedbear = true },
+		["Petals"] = { petals = true },
+		["Digital Tokens"] = { dupedtokens = true },
+		["Puppy Ball"] = { puppyball = true },
+		["Coconuts"] = { coconuts = true },
+		["Token Link"] = { tokenlink = true },
+		["Priority Tokens"] = { tokens = true },
+		["Clouds"] = { clouds = true },
+		["Fuzz Bombs"] = { fuzzbombs = true },
+		["Bubbles"] = { bubbles = true },
+		["Fires"] = { flames = true },
+		["Triangulate"] = { triangulate = true },
+		["Other Tokens"] = { tokens = true },
+		["Leaves"] = { leaves = true },
+	}
 
-		local remaining = bubble.End - os.clock()
-		local travel = math.max(distance - 8.5, 0)
-		if travel == 0 then
-			return remaining >= 0
-		end
+	local prioritySetting, priorityOrder
 
-		local speed = context.getHumanoid().WalkSpeed
-		return speed > 0 and remaining >= travel / speed
-	end
-end
+	local function selectFarmCategory(opts, name)
+		local mask = farmPriorityMasks[name]
+		local buckets = {}
+		local hasTargets = false
 
-end
-__ratlas_modules[60] = function()
-return function(context)
-	return function(opts, tracked)
-		local flameClusters = {}
-		local bestCluster
+		for key in pairs(mask) do
+			if key == "comboamount" or key == "precisegroup" or key == "precisemark" then
+				buckets[key] = context.tracked()[key]
+			else
+				local entries = {}
+				for item, value in pairs(context.tracked()[key]) do
+					local allowed = true
+					if key == "tokens" then
+						local cached = item.Name == true
+						local icon = cached and item.Icon or item.FrontDecal.Texture
+						local priority = cached and item.Rainbow
+							or not cached and item:FindFirstChild("Spots")
+							or context.tokenPriority.autofarm[string.match(icon, "%d+")]
+						allowed = not not priority == (name == "Priority Tokens")
+					end
 
-		for k, flame in pairs(tracked.flames) do
-			local flameIsObject = type(flame) ~= "number"
+					if allowed and opts.range then
+						local object = item
+						if
+							key == "precise2"
+							or type(item) == "number"
+							or key == "flames" and type(value) ~= "number"
+						then
+							object = value
+						elseif key == "clouds" or key == "fuzzbombs" then
+							object = item:FindFirstChild("Plane")
+						end
+						allowed = object and (opts.origin - object.Position).magnitude < opts.range
+					end
 
-			if flameIsObject then
-				k = flame
-			end
-
-			if
-				(
-					not flameIsObject
-						and not (not k:FindFirstChild("PF") or not (k.PF.Size.Keypoints[1].Value > 1.4))
-					or not (not flameIsObject or not (k.Size > 1.4))
-				)
-				and (not opts.range or (opts.origin - k.Position).magnitude < opts.range)
-				and not (
-					(not opts.ignorefield or context.getFieldAt(k.Position))
-						and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
-					or not (not opts.avoid or not context.isPathClear(k.Position, opts.avoid))
-				)
-			then
-				local joinedCluster
-
-				for k2, cluster in pairs(flameClusters) do
-					if (cluster[1].Position - k.Position).magnitude < 15 then
-						table.insert(flameClusters[k2], k)
-						joinedCluster = true
-						break
+					if allowed then
+						entries[item] = value
+						hasTargets = true
 					end
 				end
+				buckets[key] = entries
+			end
+		end
 
-				if not joinedCluster then
-					table.insert(flameClusters, { k })
+		if not hasTargets then
+			return
+		end
+
+		local empty = {}
+		local view = setmetatable({}, {
+			__index = function(_, key)
+				if mask[key] then
+					return buckets[key]
+				elseif key ~= "comboamount" then
+					return empty
+				end
+			end,
+			__newindex = function(self, key, value)
+				if mask[key] then
+					rawset(self, key, value)
+				end
+			end,
+		})
+		local probe = table.clone(opts)
+		probe.blooms = false
+		if opts.avoid then
+			probe.avoid = table.clone(opts.avoid)
+		end
+		local kind, target = context.pickBaseTarget(probe, view)
+		return kind, target, probe, rawget(view, "comboamount")
+	end
+
+	local pickTarget = function(opts)
+		local autofarm = context.cfg().autofarm
+		if
+			not opts.farmpriorities
+			or type(autofarm.farmpriorities) ~= "string"
+			or opts.loot
+			or opts.avoid
+			or opts.rbc
+			or opts.nowait
+			or opts.range and not opts.origin
+			or opts.origin and not opts.range
+			or opts.ignorefield
+			or opts.petals
+			or opts.dupedtokens
+			or opts.dupedtokensquest
+			or opts.combo
+		then
+			return context.pickBaseTarget(opts)
+		end
+
+		if autofarm.autoxflame and not opts.origin and not opts.range then
+			for _, child in ipairs(context.state().passivesgrid:GetChildren()) do
+				local background = child:FindFirstChild("BG")
+				local icon = background and background:FindFirstChild("Icon")
+				if icon and icon.Image == "rbxassetid://2594637519" then
+					if icon.ImageTransparency == 0 and tonumber(background.Text.Text) >= 18 then
+						return context.pickBaseTarget(opts)
+					end
+					break
+				end
+			end
+		end
+
+		if prioritySetting ~= autofarm.farmpriorities then
+			prioritySetting = autofarm.farmpriorities
+			priorityOrder = context.getFarmPriorities()
+		end
+
+		local preciseProbe = table.clone(opts)
+		preciseProbe.origin = nil
+		preciseProbe.range = nil
+		local preciseKind, preciseTarget, preciseOptions = selectFarmCategory(preciseProbe, "Precise")
+		if preciseOptions and preciseOptions.avoid then
+			opts.avoid = preciseOptions.avoid
+		end
+
+		local areaLimited = opts.origin and opts.range
+		for _, name in ipairs(priorityOrder) do
+			if name == "Flowers" then
+				return
+			elseif name == "Lobs" then
+				local lob = context.pickLob(opts)
+				if lob then
+					return "Lob", lob
+				end
+			elseif name == "Blooms" then
+				if
+					opts.blooms
+					and not opts.origin
+					and not opts.range
+					and (not autofarm.autoscorchingstar or not context.buffs()["Scorching Star Aura"])
+				then
+					local bestBloom
+					for bloom in pairs(context.tracked().blooms) do
+						local stem = bloom:FindFirstChild("Stem")
+						if
+							stem
+							and context.getFieldAt(stem.Position) == context.currentField()
+							and (not opts.avoid or not context.isPathClear(stem.Position, opts.avoid))
+						then
+							local distance = context.distanceTo(stem.Position, true)
+							if not bestBloom or distance < bestBloom.distance then
+								bestBloom = { position = stem.Position, distance = distance }
+							end
+						end
+					end
+					if bestBloom then
+						opts.origin = bestBloom.position
+						opts.range = 25
+						areaLimited = true
+					end
 				end
 			else
-				tracked.flames[k] = nil
-				tracked.flames[k.Position] = nil
-			end
-		end
-
-		for _, cluster in pairs(flameClusters) do
-			if not bestCluster or bestCluster[2] < #cluster then
-				bestCluster = { cluster[1], #cluster }
-			end
-		end
-
-		if bestCluster then
-			return "Flame", bestCluster[1]
-		end
-	end
-end
-
-end
-__ratlas_modules[61] = function()
-return function(context, pickFlameCluster, canReachBubble)
-	return function(opts, tracked, autofarm, bestToken, fallbackToken, bestTarget)
-		local linkDistance, tokenIsCached, icon, tokenDistance, buffName, buffTimeLeft, buffTile, timerStart, timerDur, scale, cloudDistance, fuzzDistance, bubbleDistance, flameClusters, bestCluster, flameIsObject, joinedCluster, scorchingStacks, scale2, leafDistance
-
-		for k in pairs(tracked.tokenlink) do
-			if not opts.checkheight or math.abs(k.Position.Y - context.getRootPart().Position.Y) < 6 then
-				if not opts.ignorefield or context.getFieldAt(k.Position) then
-					if opts.ignorefield then
-						continue
-					end
-
-					if context.getFieldAt(k.Position) ~= context.currentField() then
-						continue
-					end
-				end
-
-				if not opts.avoid or not context.isPathClear(k.Position, opts.avoid) then
-					linkDistance = context.distanceTo(k.Position, true)
-
-					if not bestToken or linkDistance < bestToken.d then
-						bestToken = { d = linkDistance, v = k }
-					end
-				end
-			end
-		end
-
-		if bestToken then
-			return "Token", bestToken.v
-		end
-
-		for k in pairs(tracked.tokens) do
-			tokenIsCached = k.Name == true
-			icon = tokenIsCached and k.Icon or k.FrontDecal.Texture
-
-			if
-				not (
-					not opts.loot2
-						and not (not autofarm.ignorehoneytokens and not opts.loot or not (icon == "rbxassetid://1472135114" or icon == "rbxassetid://2028574353"))
-					or not (
-						(not opts.checkheight or math.abs(k.Position.Y - context.getRootPart().Position.Y) < 6)
-						and not (
-							(not opts.ignorefield or context.getFieldAt(k.Position))
-								and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
-							or not (not opts.avoid or not context.isPathClear(k.Position, opts.avoid))
-						)
-					)
-				)
-			then
-				tokenDistance = context.distanceTo(k.Position, true)
-
-				if
-					not opts.ignoreprio
-					and (not bestToken or tokenDistance < bestToken.d)
-					and not (
-						(not tokenIsCached or not k.Rainbow)
-						and not (
-							not tokenIsCached and k:FindFirstChild("Spots")
-							or not (
-								(not opts.loot or not context.tokenPriority.sprout[string.match(icon, "%d+")])
-								and not (not opts.loot and context.tokenPriority.autofarm[string.match(icon, "%d+")])
-							)
-						)
-					)
-				then
-					bestToken = { d = tokenDistance, v = k }
-				elseif not opts.range or (opts.origin - k.Position).magnitude < opts.range then
-					buffName = context.buffNames[icon]
-					buffTimeLeft = nil
-
-					if buffName then
-						buffTile = context.secureCall()(context.gameApi().BuffTile, buffName)
-
-						if buffTile then
-							timerStart = buffTile.TimerStart
-							timerDur = buffTile.TimerDur
-							buffTimeLeft = (buffTile.TimerDur - (os.time() - timerStart)) / timerDur
-						end
-					end
-
-					if
-						(
-							not fallbackToken
-							or not (
-								(
-									not buffTimeLeft
-									or not (not fallbackToken.timeleft or buffTimeLeft < fallbackToken.timeleft)
-								)
-								and not (not fallbackToken.timeleft and tokenDistance < fallbackToken.d)
-							)
-						)
-						and not (
-							not opts.loot
-							and not opts.skipoverlap
-							and not (
-								not context.cfg().autofarm.farmballoons2 and not context.cfg().autofarm.farmmarks
-								or context.questTasks:check(k.Position)
-							)
-						)
-					then
-						fallbackToken = { d = tokenDistance, v = k, timeleft = buffTimeLeft }
-					end
-				end
-			end
-		end
-
-		if bestToken then
-			return "Token", bestToken.v
-		end
-
-		if not opts.loot then
-			if autofarm.farmclouds then
-				scale = context.buffs().Cloud and context.buffs().Cloud.Size.Y.Scale or 0
-
-				if scale < 0.25 then
-					for k in pairs(tracked.clouds) do
-						if
-							not (
-								(not opts.ignorefield or context.getFieldAt(k.Plane.Position))
-									and not (not opts.ignorefield and context.getFieldAt(k.Plane.Position) == context.currentField())
-								or not (not opts.avoid or not context.isPathClear(k.Plane.Position, opts.avoid))
-							)
-						then
-							cloudDistance = context.distanceTo(k.Plane.Position, true)
-
-							if not bestTarget or cloudDistance < bestTarget.d then
-								bestTarget = { d = cloudDistance, v = k.Plane }
-							end
-						end
-					end
-
-					if bestTarget then
-						return "Cloud", bestTarget.v
-					end
-				end
-			end
-
-			if autofarm.farmfuzzbombs then
-				for k in pairs(tracked.fuzzbombs) do
-					if
-						not (
-							not k:FindFirstChild("Plane")
-							or not (
-								(not opts.range or (opts.origin - k.Plane.Position).magnitude < opts.range)
-								and not (
-									(not opts.ignorefield or context.getFieldAt(k.Plane.Position))
-										and not (not opts.ignorefield and context.getFieldAt(k.Plane.Position) == context.currentField())
-									or not (not opts.avoid or not context.isPathClear(k.Plane.Position, opts.avoid))
-								)
-							)
-						)
-					then
-						fuzzDistance = context.distanceTo(k.Plane.Position, true)
-
-						if not bestTarget or fuzzDistance < bestTarget.d then
-							bestTarget = { d = fuzzDistance, v = k.Plane }
-						end
-					end
-				end
-
-				if bestTarget then
-					return "Fuzz", bestTarget.v
-				end
-			end
-
-			if
-				not (
-					not autofarm.farmbubbles
-					and (
-						not autofarm.autopopstar
-						or not context.buffs()["Pop Star Aura"] and not context.buffs()["Tidal Surge"]
-					)
-				)
-			then
-				for k, bubble in pairs(tracked.bubbles) do
-					if type(k) == "number" then
-						k = bubble
-					end
-
-					if not opts.range or (opts.origin - k.Position).magnitude < opts.range then
-						if not opts.ignorefield or context.getFieldAt(k.Position) then
-							if opts.ignorefield then
-								continue
-							end
-
-							if context.getFieldAt(k.Position) ~= context.currentField() then
-								continue
-							end
-						end
-
-						if not opts.avoid or not context.isPathClear(k.Position, opts.avoid) then
-							bubbleDistance = context.distanceTo(k.Position, true)
-
-							if
-								canReachBubble(k, bubbleDistance) and (not bestTarget or bubbleDistance < bestTarget.d)
-							then
-								bestTarget = { d = bubbleDistance, v = k }
-							end
-						end
-					end
-				end
-
-				if bestTarget then
-					return "Bubble", bestTarget.v
-				end
-			end
-
-			if autofarm.farmfires then
-				scale2 = context.buffs().Flame and context.buffs().Flame.Size.Y.Scale or 0
-
-				if scale2 < 0.85 then
-					local flameKind, flameTarget = pickFlameCluster(opts, tracked)
-					if flameKind then
-						return flameKind, flameTarget
-					end
-				elseif not (not autofarm.autoscorchingstar or not context.buffs()["Scorching Star Aura"]) then
-					if context.cfg().autofarm.scorchingscore == 0 then
-						local flameKind, flameTarget = pickFlameCluster(opts, tracked)
-						if flameKind then
-							return flameKind, flameTarget
-						end
-					else
-						scorchingStacks = tonumber(string.match(context.buffs()["Scorching Star Aura"].Text, "%d+"))
-							or 0
-
-						if scorchingStacks < context.cfg().autofarm.scorchingscore then
-							flameClusters = {}
-							bestCluster = nil
-
-							for k, flame in pairs(tracked.flames) do
-								flameIsObject = type(flame) ~= "number"
-
-								if flameIsObject then
-									k = flame
-								end
-
-								if
-									(
-										not flameIsObject
-											and not (not k:FindFirstChild("PF") or not (k.PF.Size.Keypoints[1].Value > 1.4))
-										or not (not flameIsObject or not (k.Size > 1.4))
-									)
-									and (not opts.range or (opts.origin - k.Position).magnitude < opts.range)
-									and not (
-										(not opts.ignorefield or context.getFieldAt(k.Position))
-											and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
-										or not (not opts.avoid or not context.isPathClear(k.Position, opts.avoid))
-									)
-								then
-									joinedCluster = nil
-
-									for k2, cluster in pairs(flameClusters) do
-										if (cluster[1].Position - k.Position).magnitude < 15 then
-											table.insert(flameClusters[k2], k)
-											joinedCluster = true
-											break
-										end
-									end
-
-									if not joinedCluster then
-										table.insert(flameClusters, { k })
-									end
-								else
-									tracked.flames[k] = nil
-									tracked.flames[k.Position] = nil
-								end
-							end
-
-							for _, cluster in pairs(flameClusters) do
-								if not bestCluster or bestCluster[2] < #cluster then
-									bestCluster = { cluster[1], #cluster }
-								end
-							end
-
-							if bestCluster then
-								return "Flame", bestCluster[1]
-							end
-						end
-					end
-				end
-			elseif not (not autofarm.autoscorchingstar or not context.buffs()["Scorching Star Aura"]) then
-				if context.cfg().autofarm.scorchingscore == 0 then
-					local flameKind, flameTarget = pickFlameCluster(opts, tracked)
-					if flameKind then
-						return flameKind, flameTarget
-					end
+				local kind, target, probe, comboamount
+				if name == "Precise" and not areaLimited then
+					kind, target, probe = preciseKind, preciseTarget, preciseOptions
 				else
-					scorchingStacks = tonumber(string.match(context.buffs()["Scorching Star Aura"].Text, "%d+")) or 0
-
-					if scorchingStacks < context.cfg().autofarm.scorchingscore then
-						local flameKind, flameTarget = pickFlameCluster(opts, tracked)
-						if flameKind then
-							return flameKind, flameTarget
-						end
-					end
+					kind, target, probe, comboamount = selectFarmCategory(opts, name)
 				end
-			end
 
-			if autofarm.farmtriangulate then
-				for k in pairs(tracked.triangulate) do
-					if
-						(not opts.range or (opts.origin - k.Position).magnitude < opts.range)
-						and not (
-							(not opts.ignorefield or context.getFieldAt(k.Position))
-								and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
-							or not (not opts.avoid or not context.isPathClear(k.Position, opts.avoid))
-						)
-					then
-						return "Triangulate"
-					end
-				end
-			end
-		end
-
-		if fallbackToken then
-			return "Token", fallbackToken.v
-		end
-
-		if not opts.loot and autofarm.farmleaves then
-			for k in pairs(tracked.leaves) do
 				if
-					(not opts.range or (opts.origin - k.Position).magnitude < opts.range)
-					and not (
-						(not opts.ignorefield or context.getFieldAt(k.Position))
-							and not (not opts.ignorefield and context.getFieldAt(k.Position) == context.currentField())
-						or not (not opts.avoid or not context.isPathClear(k.Position, opts.avoid))
+					kind
+					and (
+						not areaLimited
+						or kind == "Triangulate"
+						or target and (opts.origin - target.Position).magnitude < opts.range
 					)
 				then
-					leafDistance = context.distanceTo(k.Position, true)
-
-					if not bestTarget or leafDistance < bestTarget.d then
-						bestTarget = { d = leafDistance, v = k }
+					if comboamount then
+						context.tracked().comboamount = comboamount
 					end
+					if probe.avoid then
+						opts.avoid = probe.avoid
+					end
+					return kind, target
 				end
 			end
-
-			if bestTarget then
-				return "Leaf", bestTarget.v
-			end
 		end
-
-		return
 	end
+
+	return pickTarget
 end
 
 end
-__ratlas_modules[62] = function()
+__ratlas_modules[91] = function()
 return function(context)
 	local collectObject, collectTarget
 
@@ -50227,7 +51721,7 @@ return function(context)
 		return true
 	end
 
-	local dodgePrecise, followPrecise, dodgeMarks, followMarks = __ratlas_require(63)(context)
+	local dodgePrecise, followPrecise, dodgeMarks, followMarks = __ratlas_require(92)(context)
 
 	local function fieldCorners()
 		local x = context.vector().X
@@ -50459,7 +51953,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[63] = function()
+__ratlas_modules[92] = function()
 return function(context)
 	local function buildAvoidGrid(v128)
 		local nodePositions = {}
@@ -50914,7 +52408,907 @@ return function(context)
 end
 
 end
-__ratlas_modules[64] = function()
+__ratlas_modules[93] = function()
+return function(context)
+	local farmStep, walkPattern, farmFor
+
+	farmStep = function(options)
+		if
+			not context.collectTarget()(options)
+			and not options.ignoreflower
+			and (not context.nextMoveTime() or context.nextMoveTime() < os.clock())
+		then
+			local target = context.randomFieldPosition(options)
+
+			if
+				not target
+				or not options.loot
+					and not options.skipoverlap
+					and not (not context.cfg().autofarm.farmballoons2 and not context.cfg().autofarm.farmmarks or context.questTasks:check(
+						target
+					))
+			then
+				context.setNextMoveTime(os.clock() + 0.2)
+			else
+				local distance = context.distanceTo(target, true)
+
+				if distance > 5 then
+					local travelTime = distance / context.getHumanoid().WalkSpeed
+					context.setNextMoveTime(os.clock() + (travelTime > 1 and 1 or travelTime))
+					context.getHumanoid():MoveTo(target)
+				else
+					context.setNextMoveTime(os.clock() + 0.2)
+				end
+			end
+		end
+	end
+
+	walkPattern = function()
+		local x = context.vector().X
+		local z = context.vector().Z
+		local pattern = context.patterns[context.cfg().autofarm.pattern]
+		local startCorner = context.cfg().autofarm.patternstart == "Top Left" and 1
+			or context.cfg().autofarm.patternstart == "Top Right" and 2
+			or context.cfg().autofarm.patternstart == "Bottom Left" and 3
+			or context.cfg().autofarm.patternstart == "Bottom Right" and 4
+			or 5
+		local target = startCorner == 1
+
+		if target then
+			local v138 = context.position().Z - z / 2 + pattern[4]
+			target = Vector3.new(context.position().X - x / 2 + pattern[3], context.getRootPart().Position.Y, v138)
+		end
+
+		if not target then
+			target = startCorner == 2
+
+			if target then
+				local v138 = context.position().Z - z / 2 + pattern[4]
+				target = Vector3.new(context.position().X + x / 2 - pattern[3], context.getRootPart().Position.Y, v138)
+			end
+		end
+
+		if not target then
+			target = startCorner == 3
+
+			if target then
+				local v138 = context.position().Z + z / 2 - pattern[4]
+				target = Vector3.new(context.position().X - x / 2 + pattern[3], context.getRootPart().Position.Y, v138)
+			end
+		end
+
+		if not target then
+			target = startCorner == 4
+
+			if target then
+				local v138 = context.position().Z + z / 2 - pattern[4]
+				target = Vector3.new(context.position().X + x / 2 - pattern[3], context.getRootPart().Position.Y, v138)
+			end
+		end
+
+		if not target then
+			local v138 = context.position().Z - pattern[2]
+			target = Vector3.new(context.position().X - pattern[1], context.getRootPart().Position.Y, v138)
+		end
+
+		local function applyMoves(moveString)
+			local directions = string.match(moveString, "%a+") or ""
+			local stepSize = (directions == "NW" or directions == "NE" or directions == "SW" or directions == "SE")
+					and 5
+				or 10
+			local stepCount = string.match(moveString, "%d+%.?%d*") or 1
+
+			string.gsub(directions, ".", function(direction)
+				if startCorner == 2 then
+					target += Vector3.new(
+						(direction == "E" and -stepCount or direction == "W" and stepCount or 0) * stepSize,
+						0,
+						(direction == "N" and -stepCount or direction == "S" and stepCount or 0) * stepSize
+					)
+				elseif startCorner ~= 3 then
+					if startCorner ~= 4 then
+						target += Vector3.new(
+							(direction == "E" and stepCount or direction == "W" and -stepCount or 0) * stepSize,
+							0,
+							(direction == "N" and -stepCount or direction == "S" and stepCount or 0) * stepSize
+						)
+					else
+						target += Vector3.new(
+							(direction == "E" and -stepCount or direction == "W" and stepCount or 0) * stepSize,
+							0,
+							(direction == "N" and stepCount or direction == "S" and -stepCount or 0) * stepSize
+						)
+					end
+				else
+					target += Vector3.new(
+						(direction == "E" and stepCount or direction == "W" and -stepCount or 0) * stepSize,
+						0,
+						(direction == "N" and stepCount or direction == "S" and -stepCount or 0) * stepSize
+					)
+				end
+			end)
+
+			return target
+		end
+
+		for i, move in ipairs(pattern) do
+			if context.getHumanoid().Health == 0 then
+				error("return", 0)
+			elseif i ~= 1 then
+				if i > 4 then
+					context.walkTo(applyMoves(move), true, 0)
+				end
+			else
+				context.walkTo(target, true, 0)
+			end
+		end
+	end
+
+	farmFor = function(options, maxCount, interval)
+		local now = os.clock()
+		local stepsDone = 0
+
+		while stepsDone <= maxCount do
+			if not context.RunService.Heartbeat:Wait() then
+				break
+			end
+
+			if not ((interval or 1.2) < os.clock() - now) then
+				if context.getHumanoid().Health == 0 then
+					error("return", 0)
+				end
+			else
+				stepsDone += 1
+			end
+
+			context.farmStep()(options)
+		end
+	end
+
+	return farmStep, walkPattern, farmFor
+end
+
+end
+__ratlas_modules[94] = function()
+return function(context)
+	local setFacing
+
+	setFacing = function(enabled)
+		if not enabled or context.threads:Get("face") then
+			if
+				not enabled
+				and not context.cfg().face.balloons
+				and not context.cfg().face.gballoons
+				and not context.cfg().face.bubbles
+				and not context.cfg().face.gbubbles
+				and not context.cfg().face.blooms
+				and not context.cfg().face.center
+				and not context.cfg().face.fires
+			then
+				context.threads:Cancel("face")
+				context.state().stopdig = nil
+
+				if not context.state().questgyro and context.state().gyro then
+					context.state().gyro:Destroy()
+					context.state().gyro = nil
+				end
+			end
+		else
+			context.threads:Add("face", function()
+				while context.RunService.Heartbeat:Wait() do
+					if
+						not context.cfg().autofarm.enabled
+						or not (not context.state().stop and not context.state().stopface)
+					then
+						if not context.state().questgyro and context.state().gyro then
+							context.state().gyro:Destroy()
+							context.state().gyro = nil
+						else
+							context.state().stopdig = nil
+						end
+					else
+						local faceTarget = nil
+						local field = context.getFieldAt(context.getRootPart().Position)
+
+						if field then
+							if context.cfg().face.bubbles then
+								for k, bubble in pairs(context.tracked().bubbles) do
+									if type(k) == "number" then
+										k = bubble
+									end
+
+									if context.distanceTo(k.Position, true) > 6 then
+										if context.getFieldAt(k.Position) == field then
+											local distance = context.distanceTo(k.Position, true)
+
+											if not faceTarget or faceTarget.d < distance then
+												faceTarget = { d = distance, v = k }
+											end
+										end
+									end
+								end
+							end
+
+							if context.cfg().face.gbubbles then
+								for k, bubble in pairs(context.tracked().bubbles) do
+									if type(k) == "number" then
+										k = bubble
+									end
+
+									if
+										not (
+											(k.Name ~= true or not k.Gold)
+												and (k.Name == true or k.BrickColor.Name ~= "Fire Yellow")
+											or not (
+												not not (context.distanceTo(k.Position, true) > 6)
+												and context.getFieldAt(k.Position) == field
+											)
+										)
+									then
+										local distance = context.distanceTo(k.Position, true)
+
+										if not faceTarget or faceTarget.d < distance then
+											faceTarget = { d = distance, v = k }
+										end
+									end
+								end
+							end
+
+							if not (not context.cfg().face.balloons or not context.buffs()["Tidal Surge"]) then
+								for k in pairs(context.tracked().balloons) do
+									if
+										not (
+											not k:FindFirstChild("BalloonBody")
+											or not k:FindFirstChild("PlayerName")
+											or k.PlayerName.Value ~= context.localPlayer.Name
+											or not (
+												not not (context.distanceTo(k.BalloonBody.Position, true) > 6)
+												and context.getFieldAt(k.BalloonBody.Position) == field
+											)
+										)
+									then
+										local distance = context.distanceTo(k.BalloonBody.Position, true)
+
+										if not faceTarget or faceTarget.d < distance then
+											faceTarget = { d = distance, v = k.BalloonBody }
+										end
+									end
+								end
+							end
+
+							if not (not context.cfg().face.gballoons or not context.buffs()["Tidal Surge"]) then
+								for k in pairs(context.tracked().balloons) do
+									if
+										not (
+											not k:FindFirstChild("BalloonBody")
+											or not k:FindFirstChild("PlayerName")
+											or k.PlayerName.Value ~= context.localPlayer.Name
+										)
+									then
+										if
+											not (
+												k.BalloonBody.BrickColor.Name ~= "Gold"
+												or not (
+													not not (context.distanceTo(k.BalloonBody.Position, true) > 6)
+													and context.getFieldAt(k.BalloonBody.Position) == field
+												)
+											)
+										then
+											local distance = context.distanceTo(k.BalloonBody.Position, true)
+
+											if not faceTarget or faceTarget.d < distance then
+												faceTarget = { d = distance, v = k.BalloonBody }
+											end
+										end
+									end
+								end
+							end
+
+							if context.cfg().face.blooms then
+								for k in pairs(context.tracked().blooms) do
+									local Stem = k:FindFirstChild("Stem")
+
+									if
+										not (
+											not Stem
+											or not (
+												not not (context.distanceTo(Stem.Position, true) > 6)
+												and context.getFieldAt(Stem.Position) == field
+											)
+										)
+									then
+										local distance = context.distanceTo(Stem.Position, true)
+
+										if not faceTarget or faceTarget.d < distance then
+											faceTarget = { d = distance, v = Stem }
+										end
+									end
+								end
+							end
+
+							if not context.cfg().face.fires or not context.cfg().face.refresh then
+								if context.cfg().face.fires then
+									for k, flame in pairs(context.tracked().flames) do
+										local flameIsObject = type(flame) ~= "number"
+
+										if flameIsObject then
+											k = flame
+										end
+
+										if
+											(
+												not flameIsObject
+													and not (not k:FindFirstChild("PF") or not (not not (k.PF.Size.Keypoints[1].Value > 1.4) and k.PF.Color.Keypoints[1].Value.G > 0.2))
+												or not (
+													not flameIsObject
+													or not (not not (k.Size > 1.4) and not k.Dark)
+												)
+											) and context.getFieldAt(k.Position) == field
+										then
+											local distance = context.distanceTo(k.Position, true)
+
+											if distance > 4 and (not faceTarget or distance < faceTarget.d) then
+												faceTarget = { d = distance, v = k }
+											end
+										end
+									end
+								end
+							else
+								local stopdig = nil
+
+								for k, flame in pairs(context.tracked().flames) do
+									local flameIsObject = type(flame) ~= "number"
+
+									if flameIsObject then
+										k = flame
+									end
+
+									if
+										not (
+											not flameIsObject
+											and not (
+												not k:FindFirstChild("PF")
+												or not (
+													not not (k.PF.Size.Keypoints[1].Value > 1.4)
+													and k.PF.Color.Keypoints[1].Value.G > 0.2
+												)
+											)
+										)
+									then
+										if not flameIsObject then
+											continue
+										end
+
+										if not (not not (k.Size > 1.4) and not k.Dark) then
+											continue
+										end
+									end
+
+									if context.getFieldAt(k.Position) == field then
+										local distance = context.distanceTo(k.Position, true)
+
+										if
+											not (
+												(not flameIsObject or not (not not (k.T > 3) and distance < 30))
+												and not (
+													not flameIsObject
+													and not (not (os.clock() - flame < 3) or not (distance < 30))
+												)
+											)
+										then
+											stopdig = true
+										end
+
+										if
+											(
+													not flameIsObject
+													or not (k.T < 3)
+													or not (not not (distance > 4) and distance < 30)
+												)
+												and not (not flameIsObject and not not (os.clock() - flame > 3) and not not (distance > 4) and distance < 30)
+											or not (not faceTarget or not faceTarget.flame or distance < faceTarget.d)
+										then
+											if
+												distance > 4
+												and (not faceTarget or not faceTarget.flame and distance < faceTarget.d)
+											then
+												faceTarget = { d = distance, v = k }
+											end
+										else
+											faceTarget = { flame = true, d = distance, v = k }
+										end
+									end
+								end
+
+								if not faceTarget or not faceTarget.flame then
+									context.state().stopdig = stopdig
+								else
+									context.state().stopdig = nil
+								end
+							end
+
+							if
+								not faceTarget
+								and not (
+									not context.cfg().face.center
+									or not (context.distanceTo(context.position(), true) > 6)
+								)
+							then
+								faceTarget = { v = field }
+							end
+						end
+
+						if context.cfg().face.method ~= "BodyGyro" then
+							if faceTarget then
+								if
+									context.UserInputService.MouseIcon
+									~= "rbxasset://textures/MouseLockedCursor.png"
+								then
+									context.input.prepareInput()
+									context.input.pressKey(Enum.KeyCode.LeftShift)
+								end
+
+								local position2 = faceTarget.v.Position
+								local currentCamera = workspace.CurrentCamera
+								currentCamera.CFrame = CFrame.lookAt(
+									currentCamera.CFrame.Position,
+									Vector3.new(position2.X, currentCamera.CFrame.Position.Y - 30, position2.Z)
+								)
+							end
+						else
+							local rootPart = context.getRootPart()
+							local gyro = context.state().gyro
+
+							if not gyro then
+								gyro = Instance.new("BodyGyro")
+								context.state().gyro = gyro
+								gyro.D = 0
+								gyro.P = 5000
+								gyro.Parent = rootPart
+							end
+
+							if not faceTarget then
+								gyro.MaxTorque = Vector3.new(0, 0, 0)
+							else
+								gyro.MaxTorque = Vector3.new(0, math.huge, 0)
+								gyro.CFrame = CFrame.new(rootPart.Position, faceTarget.v.Position)
+							end
+						end
+					end
+				end
+			end)
+		end
+	end
+
+	return setFacing
+end
+
+end
+__ratlas_modules[95] = function()
+return function(context)
+	local controls = context.controls
+	local reportStatus = context.reportStatus
+	local goTo = context.goTo
+	local locations = context.locations
+	local getHumanoid = context.getHumanoid
+	local localPlayer = context.localPlayer
+
+	local equipAccessory, equipCollector
+
+	equipAccessory = function(label, skipRespawn)
+		local isOwned = nil
+
+		for _, ownedItem in ipairs(context.gameApi():Cache("Accessories")) do
+			if ownedItem == label then
+				isOwned = true
+				break
+			end
+		end
+
+		if not isOwned then
+			controls["Auto Honey Mask"].Set(false)
+			controls["Auto RBC Mask"].Set(false)
+
+			if label == "Demon Mask" then
+				controls["Auto Demon Mask"].Set(false)
+			end
+
+			context.logger().warn(label, "is not owned")
+			return
+		end
+
+		reportStatus(3)
+		context.logger().log("Getting", label)
+		local succeeded = false
+
+		for i = 1, 4 do
+			succeeded = succeeded
+				or pcall(function()
+					if label == "Bubble Mask" then
+						goTo(locations.BlueHQ, tool)
+					elseif label == "Diamond Mask" then
+						goTo(locations.DiamondMaskShop, label)
+					elseif label == "Fire Mask" then
+						goTo(locations.RedHQ, label)
+					elseif label == "Demon Mask" then
+						goTo(locations.LavaShop, label)
+					elseif label ~= "Honey Mask" then
+						if label == "Gummy Mask" then
+							context.handlers()["Glue Dispenser"](locations.GummyBearShop)
+						end
+					else
+						goTo(locations.Ace, label)
+					end
+				end)
+		end
+
+		if not succeeded then
+			task.wait(1)
+			error("return", 0)
+		end
+
+		task.wait(0.25)
+		context.gameApi():Event("ItemPackageEvent", "Equip", { Type = label, Category = "Accessory" })
+
+		if not skipRespawn and label == "Gummy Mask" then
+			getHumanoid().Health = 0
+			localPlayer.CharacterAdded:Wait()
+			task.wait(1)
+		end
+	end
+
+	equipCollector = function(label, skipRespawn)
+		local isOwned = nil
+
+		for _, ownedItem in ipairs(context.gameApi():Cache("Collectors")) do
+			if ownedItem == label then
+				isOwned = true
+				break
+			end
+		end
+
+		if not isOwned then
+			context.logger().warn(label, "is not owned")
+			controls["Auto RBC Tool"].Set(false)
+			return
+		end
+
+		reportStatus(3)
+		context.logger().log("Getting", label)
+		local succeeded = false
+
+		for i = 1, 4 do
+			succeeded = succeeded
+				or pcall(function()
+					if label == "Tide Popper" then
+						goTo(locations.BlueHQ, label)
+					elseif label == "Dark Scythe" then
+						goTo(locations.RedHQ, label)
+					elseif label ~= "Petal Wand" then
+						if label == "Gummyballer" then
+							context.handlers()["Glue Dispenser"](locations.GummyBearShop)
+						end
+					else
+						goTo(locations["Petal Shop"], label)
+					end
+				end)
+		end
+
+		if not succeeded then
+			task.wait(1)
+			error("return", 0)
+		end
+
+		task.wait(0.25)
+		context.gameApi():Event("ItemPackageEvent", "Equip", { Type = label, Category = "Collector" })
+
+		if not skipRespawn and label == "Gummyballer" then
+			getHumanoid().Health = 0
+			localPlayer.CharacterAdded:Wait()
+			task.wait(1)
+		end
+	end
+
+	return equipAccessory, equipCollector
+end
+
+end
+__ratlas_modules[96] = function()
+return function(context)
+	local localPlayer = context.localPlayer
+	local RunService = context.RunService
+	local getFieldAt = context.getFieldAt
+	local getRootPart = context.getRootPart
+	local walkTo = context.walkTo
+	local disableJumpRequests = context.disableJumpRequests
+	local discord = context.discord
+	local farmFor = context.farmFor
+
+	local getAggroMobs
+
+	getAggroMobs = function()
+		local aggroPositions = {}
+
+		for k in pairs(context.tracked().mobs) do
+			local Target = k:FindFirstChild("Target")
+			local name = k.Name
+			if
+				not Target
+				or not Target.Value
+				or Target.Value.Name ~= localPlayer.Name
+				or not string.find(name, "Ladybug")
+					and not string.find(name, "Rhino")
+					and not string.find(name, "Spider")
+					and not string.find(name, "Mantis")
+					and not string.find(name, "Scorpion")
+					and not string.find(name, "Werewolf")
+			then
+				continue
+			end
+			local now = os.clock()
+			local HumanoidRootPart = k:FindFirstChild("HumanoidRootPart")
+
+			while not HumanoidRootPart and not (not k.Parent or not (os.clock() - now < 1)) do
+				HumanoidRootPart = k:FindFirstChild("HumanoidRootPart")
+				RunService.Heartbeat:Wait()
+			end
+
+			if not HumanoidRootPart or not k.Parent then
+				continue
+			end
+			local field = getFieldAt(HumanoidRootPart.Position)
+			local now2, pineSide = os.clock()
+			if not field or field ~= getFieldAt(getRootPart().Position) then
+				continue
+			end
+			walkTo(context.position(), true, 8)
+			aggroPositions[k] = HumanoidRootPart.Position
+
+			while not (not k.Parent or not (os.clock() - now2 < 30)) do
+				if not RunService.Heartbeat:Wait() then
+					break
+				end
+
+				if getFieldAt(getRootPart().Position) ~= field then
+					return
+				end
+
+				if field.Name == "Pine Tree Forest" then
+					if not pineSide or pineSide == "left" then
+						walkTo(context.position() - Vector3.new(0, 0, 15), true, 8)
+						pineSide = "right"
+					else
+						walkTo(context.position() + Vector3.new(0, 0, 15), true, 8)
+						pineSide = "left"
+					end
+				end
+
+				task.wait(0.5)
+				disableJumpRequests()
+				task.wait(1)
+				aggroPositions[k] = HumanoidRootPart.Position
+			end
+		end
+
+		for _, mobPosition in pairs(aggroPositions) do
+			local stats = discord.stats
+			stats["Total Bug Kills"] = stats["Total Bug Kills"] + 1
+			farmFor({ ignoreprio = true, loot2 = true, loot = true, origin = mobPosition, range = 25 }, 9)
+		end
+	end
+
+	return getAggroMobs
+end
+
+end
+__ratlas_modules[97] = function()
+return function(context)
+	local findPlanter
+
+	findPlanter = function(planterName)
+		for _, planter in ipairs(context.tracked().planters) do
+			if planter.name ~= planterName then
+				continue
+			end
+			return planter
+		end
+	end
+
+	local function harvestPlanter(planterData)
+		context.reportStatus(3)
+		context.logger().log("Harvesting", planterData.name, "in", planterData.field)
+		context.setField(planterData.field)
+		context.goToField()
+		context.walkTo(planterData.position, true, 5)
+		local planterTypes, actorID = context.secureCall()(require(context.ReplicatedStorage.PlanterTypes).GetTypes)
+
+		for _, localPlanter in pairs(debug.getupvalue(context.gameApi().LocalPlanters, 1)) do
+			if localPlanter.IsMine then
+				if planterTypes[localPlanter.Type].DisplayName == planterData.name then
+					actorID = localPlanter.ActorID
+					break
+				end
+			end
+		end
+
+		if not actorID then
+			context.logger().warn("Failed to find planter ID for", planterData.name)
+			error("return", 0)
+		end
+
+		for i = 1, 2 do
+			if context.findPlanter()(planterData.name) then
+				context.input:pressActivateButton()
+				context.gameApi():Event("PlanterModelCollect", actorID)
+				local now = os.clock()
+
+				while not (not context.findPlanter()(planterData.name) or not (os.clock() - now < 2)) do
+					context.RunService.Heartbeat:Wait()
+				end
+			end
+		end
+
+		if context.findPlanter()(planterData.name) then
+			context.logger().warn("Failed to harvest", planterData.name)
+			error("return", 0)
+		end
+
+		local stats = context.discord.stats
+		stats["Total Planters"] = stats["Total Planters"] + 1
+		context.farmFor({ loot = true }, planterData.name == "The Planter Of Plenty" and 50 or 40, 4)
+	end
+
+	local function plantMonthly(planterName, fieldName, suffix)
+		local ok = not context.inventory().time[planterName]
+
+		if not ok then
+			local plantedTime = context.inventory().time[planterName]
+			ok = not not (os.clock() - plantedTime > 30)
+		end
+
+		if ok then
+			context.reportStatus(3)
+			context.logger().log("Planting", planterName, "in", fieldName, suffix and "(" .. suffix .. ")" or "")
+			context.setField(fieldName)
+			context.goToField()
+			context.walkTo(context.position(), true)
+
+			if context.inventory():Use(planterName) then
+				local now = os.clock()
+
+				while not context.findPlanter()(planterName) and os.clock() - now < 2 do
+					context.RunService.Heartbeat:Wait()
+				end
+
+				return true
+			end
+		end
+	end
+
+	local function pickPlanterField(candidateFields, planterName)
+		local bestGrowth = 0
+		local bestPlanter = nil
+		local bestField = nil
+		local allowedplanters = context.cfg().autoquest.allowedplanters
+
+		if not (not candidateFields or not planterName or not context.inventory().planters[planterName]) then
+			for _, candidateField in ipairs(candidateFields) do
+				if context.availableFields()[candidateField] then
+					local growth = context.planterInfo.planters[planterName].GrowthFields[candidateField] or 0
+
+					if bestGrowth < growth then
+						local occupied = nil
+
+						for _, planter in ipairs(context.tracked().planters) do
+							if planter.field == candidateField then
+								occupied = true
+								break
+							end
+						end
+
+						if not occupied then
+							bestGrowth = growth
+							bestPlanter = planterName
+							bestField = candidateField
+						end
+					end
+				end
+			end
+		elseif not planterName or not context.inventory().planters[planterName] then
+			if not candidateFields then
+				for k in pairs(context.availableFields()) do
+					local occupied = nil
+
+					for _, planter in ipairs(context.tracked().planters) do
+						if planter.field == k then
+							occupied = true
+							break
+						end
+					end
+
+					if not occupied then
+						for k2, planter in pairs(context.planterInfo.planters) do
+							if
+								not (
+									not allowedplanters[k2]
+									or not (not context.findPlanter()(k2) and context.inventory().planters[k2])
+								)
+							then
+								local growth = planter.GrowthFields[k] or 0
+
+								if bestGrowth < growth then
+									bestGrowth = growth
+									bestPlanter = k2
+									bestField = k
+								end
+							end
+						end
+					end
+				end
+			else
+				for _, candidateField in ipairs(candidateFields) do
+					if context.availableFields()[candidateField] then
+						local occupied = nil
+
+						for _, planter in ipairs(context.tracked().planters) do
+							if planter.field == candidateField then
+								occupied = true
+								break
+							end
+						end
+
+						if not occupied then
+							for k, planter in pairs(context.planterInfo.planters) do
+								if
+									not (
+										not allowedplanters[k]
+										or not (not context.findPlanter()(k) and context.inventory().planters[k])
+									)
+								then
+									local growth = planter.GrowthFields[candidateField] or 0
+
+									if bestGrowth < growth then
+										bestGrowth = growth
+										bestPlanter = k
+										bestField = candidateField
+									end
+								end
+							end
+						end
+					end
+				end
+			end
+		else
+			for k in pairs(context.availableFields()) do
+				local growth = context.planterInfo.planters[planterName].GrowthFields[k] or 0
+
+				if bestGrowth < growth then
+					local occupied = nil
+
+					for _, planter in ipairs(context.tracked().planters) do
+						if planter.field == k then
+							occupied = true
+							break
+						end
+					end
+
+					if not occupied then
+						bestGrowth = growth
+						bestPlanter = planterName
+						bestField = k
+					end
+				end
+			end
+		end
+
+		return bestPlanter, bestField
+	end
+
+	return findPlanter, harvestPlanter, plantMonthly, pickPlanterField
+end
+
+end
+__ratlas_modules[98] = function()
 return function(context)
 	local planterRewards
 
@@ -52340,7 +54734,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[65] = function()
+__ratlas_modules[99] = function()
 return function(context)
 	return function(useOptions)
 		for _, materialName in ipairs({
@@ -52687,7 +55081,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[66] = function()
+__ratlas_modules[100] = function()
 return function(context)
 	return function()
 		local antChallenge = workspace.Toys["Ant Challenge"]
@@ -52954,7 +55348,211 @@ return function(context)
 end
 
 end
-__ratlas_modules[67] = function()
+__ratlas_modules[101] = function()
+return function(context)
+	local windShrine
+
+	windShrine = function(forcedItem, forcedAmount)
+		if not context.getTimer("Wind Shrine") then
+			local lastDonation = context.gameApi():Cache({ "SystemTimes", "WindShrine" })
+			if not (not lastDonation or not (workspace:GetServerTimeNow() - lastDonation < 3600)) then
+				context.setTimer("Wind Shrine", os.time() + (3600 - (workspace:GetServerTimeNow() - lastDonation)))
+				return
+			end
+		end
+
+		local ok = not context.getTimer("Wind Shrine")
+
+		if not ok then
+			local now = os.time()
+			ok = context.getTimer("Wind Shrine") < now
+		end
+
+		if ok then
+			local donateItem = forcedItem
+			local shrineamount = forcedAmount
+			local eggType = nil
+
+			if not donateItem and context.cfg().combat.donatevials then
+				shrineamount = context.inventory():Get("Cloud Vial")
+
+				if not (not shrineamount or not (shrineamount >= 3)) then
+					donateItem = "Cloud Vial"
+				end
+			end
+
+			if not donateItem and context.cfg().toys.windshrine then
+				shrineamount = context.inventory():Get(context.cfg().toys.shrineitem)
+
+				if shrineamount then
+					donateItem = context.cfg().toys.shrineitem
+					shrineamount = context.cfg().toys.shrineamount
+				end
+			end
+
+			if not donateItem then
+				return
+			end
+
+			if not context.inventory().names then
+				local eggTypes = context.secureCall()(context.gameApi().EggTypes)
+				context.inventory().names = {}
+
+				for k, eggInfo in pairs(eggTypes) do
+					context.inventory().names[k] = eggInfo.DisplayName
+
+					if eggInfo.DisplayName == donateItem then
+						eggType = k
+					end
+				end
+			else
+				for k, name in pairs(context.inventory().names) do
+					if name == donateItem then
+						eggType = k
+						break
+					end
+				end
+			end
+
+			if not eggType then
+				context.logger().warn("Failed to find egg type for", donateItem)
+				context.setTimer("Wind Shrine", os.time() + 60)
+				return
+			end
+
+			local position2 = workspace.NPCs["Wind Shrine"].Platform.Position
+			context.reportStatus(3)
+			context.logger().log("Donating x" .. shrineamount, donateItem)
+			context.goTo(position2 + Vector3.new(0, 10, 0), "Wind Shrine")
+			context.setTimer("Wind Shrine", os.time() + 3600)
+			context.gameApi():Event("WindShrineDonation", eggType, shrineamount)
+			task.wait(0.5)
+			context.gameApi():Event("WindShrineTrigger")
+			task.wait(0.5)
+
+			context.farmFor({
+				ignoreflower = true,
+				ignorefield = true,
+				ignoreprio = true,
+				origin = position2,
+				range = 50,
+				loot2 = true,
+				loot = true,
+			}, 20)
+		end
+	end
+
+	return windShrine
+end
+
+end
+__ratlas_modules[102] = function()
+return function(context)
+	local useBlender
+
+	useBlender = function(recipe, count, speedUp, logPrefix, checkOnly)
+		local playerCache = context.gameApi():Cache()
+		local blenderState = playerCache.BlenderState
+
+		if blenderState then
+			local recipeInfo = context.secureCall()(context.gameApi().Blender, blenderState.Recipe)
+			local floor = math.floor
+			local clamp = math.clamp
+			local baseElapsed = playerCache.PlaytimeAtLoad + (playerCache.OfflineProgressTime or 0)
+			local loadTime = playerCache.LoadTime
+			local startTime = blenderState.StartTime
+
+			if
+				not (
+					blenderState.Count
+					<= floor(
+						clamp(
+							(baseElapsed + (workspace:GetServerTimeNow() - loadTime) - startTime)
+								/ (blenderState.Count * recipeInfo.Time),
+							0,
+							1
+						) * blenderState.Count
+					)
+				)
+			then
+				local totalTime = blenderState.Count * recipeInfo.Time
+				local baseElapsed2 = playerCache.PlaytimeAtLoad + (playerCache.OfflineProgressTime or 0)
+				local loadTime2 = playerCache.LoadTime
+				local startTime2 = blenderState.StartTime
+				local remainingTime = totalTime
+					- (baseElapsed2 + (workspace:GetServerTimeNow() - loadTime2) - startTime2)
+				context.setTimer("Blender", os.time() + remainingTime)
+				return
+			end
+
+			context.logger().log("Claiming x" .. blenderState.Count, blenderState.Recipe, "from Blender")
+			context.goTo(workspace.Toys.Blender.Platform.Position, "Blender")
+			context.gameApi():Event("BlenderCommand", "StopOrder")
+			context.gameApi():CacheSet("BlenderState", nil)
+			task.wait(1)
+			error("return", 0)
+		end
+
+		if checkOnly then
+			return
+		end
+		local recipeInfo = context.secureCall()(context.gameApi().Blender, recipe)
+		local requiredIngredients = {}
+		local missingIngredients = {}
+
+		for _, ingredient in ipairs(recipeInfo.Ingredients) do
+			table.insert(requiredIngredients, {
+				Category = ingredient.Category,
+				Type = ingredient.Type,
+				Amount = ingredient.Amount * count,
+			})
+		end
+
+		for _, requiredIngredient in ipairs(requiredIngredients) do
+			if not context.secureCall()(context.gameApi().ItemPackages.PlayerHas, requiredIngredient, playerCache) then
+				table.insert(missingIngredients, requiredIngredient)
+			end
+		end
+
+		for _, missingIngredient in ipairs(missingIngredients) do
+			local missingAmount = missingIngredient.Amount - (playerCache.Eggs[missingIngredient.Type] or 0)
+
+			if context.cfg().toys.progblender then
+				context.logger().log(logPrefix, "Crafting x" .. count, recipe)
+				context.logger().log(logPrefix, "Missing x" .. missingAmount, missingIngredient.Type)
+			end
+
+			if context.locations.blender[missingIngredient.Type] then
+				useBlender(missingIngredient.Type, missingAmount, speedUp, logPrefix)
+			end
+
+			context.setTimer("Blender", os.time() + 15)
+			return
+		end
+
+		context.logger().log(logPrefix, "Crafting x" .. count, recipe)
+		context.goTo(workspace.Toys.Blender.Platform.Position, "Blender")
+		local BlenderCommand =
+			context.gameApi():Event("BlenderCommand", "PlaceOrder", { Recipe = recipe, Count = count })
+
+		if BlenderCommand then
+			local craftTime = recipeInfo.Time * count
+			context.setTimer("Blender", os.time() + craftTime)
+			context.gameApi():CacheSet("BlenderState", BlenderCommand)
+
+			if
+				not (not speedUp or not context.inventory():Has({ Ticket = count / recipeInfo.AutoCompletePerTicket }))
+			then
+				context.gameApi():Event("BlenderCommand", "SpeedUpOrder")
+			end
+		end
+	end
+
+	return useBlender
+end
+
+end
+__ratlas_modules[103] = function()
 return function(context)
 	context.toyUse().Do = function(toySelf, name, v141)
 		local toyObject, position2, toyText, toyColor, text2, matchedKey, timeText, timeDigits, hours, minutes, strippedText, colonCount, seconds, now, ok2, ok3, activateButton, text, v155, v156, v157, v158, v159, v160, v161, v162, v163, now2, v164, now3, options, now4, v166, v167, v168, minigameLayer, now5, GuiGrid, v169, now6, now7, ok4, result, now8, ok5, result2
@@ -53931,7 +56529,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[68] = function()
+__ratlas_modules[104] = function()
 return function(context)
 	return function(v139)
 		local value = context.localPlayer.CoreStats.Honey.Value
@@ -54332,7 +56930,125 @@ return function(context)
 end
 
 end
-__ratlas_modules[69] = function()
+__ratlas_modules[105] = function()
+return function(context)
+	local function instantConvert()
+		if context.cfg().convert.instantType["Honey Wreath"] then
+			if
+				not context.gameApi():IsRbcRoundRunning()
+				and not (
+					not context.toyUse():Do("Honey Wreath", true)
+					or not (
+						not context.cfg().convert.convertField
+						or not (
+							(
+								not context.currentField()
+								or context.getFieldAt(context.getRootPart().Position) ~= context.currentField()
+							)
+							and not (context.distanceTo(workspace.Toys["Honey Wreath"].Platform.Position) < 20)
+						)
+					)
+				)
+			then
+				local v123 = context.toyUse():Do("Honey Wreath")
+
+				if v123 ~= "error" then
+					if v123 then
+						return true
+					end
+				else
+					context.cfg().convert.instantType["Honey Wreath"] = nil
+					context.controls["Instant Convert Type"].Set(context.cfg().convert.instantType)
+				end
+			end
+		end
+
+		if
+			not context.cfg().convert.instantType["Micro Converter"]
+			or not context.currentField()
+			or context.getFieldAt(context.getRootPart().Position) ~= context.currentField()
+			or not context.inventory():Use("Micro-Converter", true)
+		then
+			if
+				not context.cfg().convert.instantType["Ticket Converters"]
+				or not context.inventory():Has({ Ticket = 1 })
+				or (
+						not context.toyUse():Do("Instant Converter", true)
+						or not (
+							(
+								not context.cfg().convert.convertField
+								or not (
+									(
+										not context.currentField()
+										or context.getFieldAt(context.getRootPart().Position)
+											~= context.currentField()
+									)
+									and not (
+										context.distanceTo(workspace.Toys["Instant Converter"].Platform.Position)
+										< 20
+									)
+								)
+							) and context.toyUse():Do("Instant Converter")
+						)
+					)
+					and not (not not (context.state().bees >= 10) and not (not context
+						.toyUse()
+						:Do("Instant Converter B", true) or not ((not context.cfg().convert.convertField or not ((not context.currentField() or context.getFieldAt(
+						context.getRootPart().Position
+					) ~= context.currentField()) and not (context.distanceTo(
+						workspace.Toys["Instant Converter B"].Platform.Position
+					) < 20))) and context.toyUse():Do("Instant Converter B"))) or not not (context.state().bees >= 25) and not (not context
+						.toyUse()
+						:Do("Instant Converter C", true) or not ((not context.cfg().convert.convertField or not ((not context.currentField() or context.getFieldAt(
+						context.getRootPart().Position
+					) ~= context.currentField()) and not (context.distanceTo(
+						workspace.Toys["Instant Converter C"].Platform.Position
+					) < 20))) and context.toyUse():Do("Instant Converter C"))))
+			then
+				return
+			end
+			return true
+		end
+
+		context.cache().Materials.microconverter = os.time()
+		return true
+	end
+
+	local bagPercent = function()
+		local bagFillPercent = context.localPlayer.CoreStats.Pollen.Value
+			/ context.localPlayer.CoreStats.Capacity.Value
+			* 100
+
+		if context.cfg().convert.waitBeforeConverting then
+			if not context.state().lastfullbag and context.cfg().convert.convertHoneyAt <= bagFillPercent then
+				context.state().lastfullbag = os.clock()
+			elseif bagFillPercent < context.cfg().convert.convertHoneyAt then
+				context.state().lastfullbag = nil
+			end
+		end
+
+		return bagFillPercent
+	end
+
+	local function getHiveBalloon()
+		for _, child in ipairs(workspace.Balloons.HiveBalloons:GetChildren()) do
+			local BalloonRoot = child:FindFirstChild("BalloonRoot")
+			if not BalloonRoot then
+				continue
+			end
+
+			if BalloonRoot.Position.X ~= context.localPlayer.SpawnPos.Value.Position.X then
+				continue
+			end
+			return true
+		end
+	end
+
+	return instantConvert, bagPercent, getHiveBalloon
+end
+
+end
+__ratlas_modules[106] = function()
 return function(context)
 	local shouldConvert
 	local convertHoney
@@ -55371,7 +58087,139 @@ return function(context)
 end
 
 end
-__ratlas_modules[70] = function()
+__ratlas_modules[107] = function()
+return function(context)
+	local function findFirefly(recentlySeen)
+		local closestFirefly = nil
+
+		for k in pairs(context.tracked().fireflies) do
+			local seenClock = recentlySeen and recentlySeen[k]
+
+			if not seenClock or os.clock() - seenClock > 2 then
+				local BodyVelocity = k:FindFirstChild("BodyVelocity")
+
+				if not (not BodyVelocity or BodyVelocity.Velocity ~= Vector3.new(0, 0, 0)) then
+					local distance = context.distanceTo(k.Position)
+
+					if not closestFirefly or distance < closestFirefly.d then
+						closestFirefly = { d = distance, v = k }
+					end
+				end
+			end
+		end
+
+		return closestFirefly and closestFirefly.v
+	end
+
+	local farmFireflies = function()
+		if
+			not (
+				not context.cfg().toys.enabled
+				or not context.cfg().memorymatch.night
+				or not (
+					not not (context.state().bees >= 30)
+					and not not (context.localPlayer.CoreStats.Honey.Value > 5000000)
+				)
+			)
+		then
+			local ok = not context.getTimer("Night Memory Match")
+
+			if not ok then
+				local now = os.time()
+				ok = context.getTimer("Night Memory Match") < now
+			end
+
+			if not (not ok or not (context.cfg().vars.movement == "Tween" or context.getHumanoid().WalkSpeed < 50)) then
+				return
+			end
+		end
+
+		local firefly = findFirefly()
+
+		if firefly then
+			local field2 = context.getFieldAt(firefly.Position)
+
+			if not (not field2 or not context.availableFields()[field2.Name]) then
+				local now = os.clock()
+				local seenFireflies = {}
+				context.reportStatus(3)
+				context.logger().log("Fireflies: Found in", field2.Name)
+				context.setField(field2.Name)
+
+				while
+					not (
+						not context.cfg().autofarm.farmfireflies
+						or not (
+							(context.Lighting.ClockTime >= 19 or not not (context.Lighting.ClockTime <= 5))
+							and os.clock() - now < 120
+						)
+					)
+				do
+					if not context.RunService.Heartbeat:Wait() then
+						break
+					end
+
+					local ok, result = pcall(function()
+						if
+							not context.cfg().convert.convertHoney and not context.cfg().convert.convertHiveBalloon
+							or not context.shouldConvert(true)
+						then
+							local v126 = nil
+
+							if firefly then
+								local field = context.getFieldAt(firefly.Position)
+
+								if not (not field or not context.availableFields()[field.Name]) then
+									if field2.Name ~= field.Name then
+										context.logger().log("Fireflies: Found in", field.Name)
+									end
+
+									field2 = field
+									context.setField(field.Name)
+									context.goToField()
+
+									if context.cfg().combat.avoidmobs then
+										context.getAggroMobs()
+									end
+
+									context.walkTo(firefly.Position, true, 5)
+									now = os.clock()
+									seenFireflies[firefly] = now
+									firefly = findFirefly(seenFireflies)
+									v126 = true
+								end
+							end
+
+							if not v126 then
+								context.goToField()
+
+								if context.cfg().combat.avoidmobs then
+									context.getAggroMobs()
+								end
+
+								context.farmStep({ loot = true })
+								firefly = findFirefly(seenFireflies)
+							end
+						elseif context.shouldConvert() then
+							context.convertHoney()
+						end
+					end)
+
+					if not ok and not (result == "return" or string.find(result, "invalid key to 'next'", 1, true)) then
+						task.wait()
+						context.logger().warn(result)
+						task.wait(1)
+					end
+				end
+			end
+		end
+	end
+
+	return farmFireflies
+end
+
+end
+__ratlas_modules[108] = function()
 return function(context)
 	local function findPuffshroom(v118, v119, v120)
 		if
@@ -55739,7 +58587,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[71] = function()
+__ratlas_modules[109] = function()
 return function(context)
 	local function destroyTotems()
 		for totem, pending in pairs(context.tracked().totems) do
@@ -55873,7 +58721,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[72] = function()
+__ratlas_modules[110] = function()
 return function(context)
 	local function findSprout()
 		local v123 = {}
@@ -56188,7 +59036,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[73] = function()
+__ratlas_modules[111] = function()
 return function(context)
 	local killCommando
 
@@ -56581,7 +59429,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[74] = function()
+__ratlas_modules[112] = function()
 return function(context)
 	local function killMondo(v126, v127)
 		local mondo = context.tracked().mondo
@@ -56812,7 +59660,118 @@ return function(context)
 end
 
 end
-__ratlas_modules[75] = function()
+__ratlas_modules[113] = function()
+return function(context)
+	local function killStumpSnail(v127)
+		if
+			not (
+				(not context.cfg().puffshrooms.enabled or not context.findPuffshroom())
+				and (not context.cfg().sprouts.enabled or not context.findSprout())
+				and not context.mobCooldown(context.monsterSpawners().StumpSnail)
+			)
+		then
+			return
+		end
+		local stumpSnail = not v127
+			and context.cfg().combat.demonmask
+			and context.cfg().combat.dmwhitelist
+			and context.cfg().combat.dmwhitelist["Stump Snail"]
+
+		if stumpSnail then
+			if not context.localPlayer.Character:FindFirstChild("Demon Mask") then
+				context.equipAccessory("Demon Mask")
+			end
+		end
+
+		if
+			not stumpSnail
+			and not (
+				not context.cfg().convert.autoHoneyMask and not context.cfg().combat.demonmask
+				or not (context.cfg().vars.movement == "Tween" or context.cfg().convert.defaultMask ~= "Demon Mask")
+			)
+		then
+			if not context.localPlayer.Character:FindFirstChild(context.cfg().convert.defaultMask) then
+				context.equipAccessory(context.cfg().convert.defaultMask)
+			end
+		end
+
+		context.setField("Stump Field")
+		context.goToField()
+
+		if
+			not context.state().stumpsnail
+			or not context.state().stumpsnail.Parent
+			or not context.state().stumpsnail.Parent.Parent
+		then
+			for k in pairs(context.tracked().stumpsnail) do
+				local Target = k:FindFirstChild("Target")
+				if not (not Target or not Target.Value or Target.Value.Name ~= context.localPlayer.Name) then
+					context.state().stumpsnail = k.HumanoidRootPart
+					break
+				end
+			end
+		end
+
+		if not context.state().stumpsnail then
+			error("return", 0)
+		end
+
+		if not (not context.cfg().autofarm.autosprinkler or context.farmState.field == "Stump Field") then
+			context.farmState:Handle()
+		end
+
+		local stumpSnail2 = context.cfg().combat.stingers
+			and context.cfg().combat.wlstingers
+			and context.cfg().combat.wlstingers["Stump Snail"]
+		local stumpSnail3 = context.cfg().combat.starsaw
+			and context.cfg().combat.wlstarsaw
+			and context.cfg().combat.wlstarsaw["Stump Snail"]
+
+		if not (not stumpSnail2 and not stumpSnail3) then
+			context.useItems({ Skip = true, Stingers = stumpSnail2, Starsaw = stumpSnail3 })
+		end
+
+		if context.cfg().face.shiftlock then
+			context.input:handleShiftLock(true)
+		end
+
+		context.farmStep({ avoid = { [context.state().stumpsnail.Position] = 25 }, skipoverlap = true })
+		error("return", 0)
+	end
+
+	return killStumpSnail
+end
+
+end
+__ratlas_modules[114] = function()
+return function(context)
+	return function(field, cloudPosition, skipWindy)
+		if cloudPosition then
+			for cloud in pairs(context.tracked().clouds) do
+				local plane = cloud:FindFirstChild("Plane")
+				if plane and (cloudPosition - plane.Position).magnitude < 10 then
+					return true
+				end
+			end
+		end
+
+		if not skipWindy then
+			for bee in pairs(context.tracked().windymob) do
+				local level = bee.Level.Value
+				if
+					context.cfg().combat.windymin <= level
+					and level <= context.cfg().combat.windymax
+					and (not field or context.getFieldAt(bee.HumanoidRootPart.Position) == field)
+				then
+					return true
+				end
+			end
+		end
+	end
+end
+
+end
+__ratlas_modules[115] = function()
 return function(context)
 	local runCombatTasks
 	runCombatTasks = function()
@@ -57652,7 +60611,7 @@ return function(context)
 							(
 								field2.Name ~= "Coconut Field"
 								or context.mobCooldown(context.monsterSpawners().CoconutCrab)
-							) and context.v130(field2, k.Position)
+							) and context.hasWindyBeeOrCloud(field2, k.Position)
 						)
 					)
 				then
@@ -57666,7 +60625,7 @@ return function(context)
 					local exitTo3 = nil
 
 					while true do
-						if not context.v130(nil, k.Position, true) then
+						if not context.hasWindyBeeOrCloud(nil, k.Position, true) then
 							exitTo3 = 1
 							break
 						else
@@ -57727,7 +60686,7 @@ return function(context)
 						return
 					end
 
-					if context.v130(field2) then
+					if context.hasWindyBeeOrCloud(field2) then
 						context.threads:Cancel("windyfield")
 
 						context.threads:Add("windyfield", function()
@@ -57742,7 +60701,7 @@ return function(context)
 									v133 = 0
 
 									while not field and v133 < 25 do
-										if not context.v130() then
+										if not context.hasWindyBeeOrCloud() then
 											field2 = nil
 											return
 										end
@@ -57771,7 +60730,7 @@ return function(context)
 									end
 
 									if field.Name ~= field2.Name then
-										if not context.v130(field) then
+										if not context.hasWindyBeeOrCloud(field) then
 											break
 										end
 										context.logger().log("Windy Bee: Found in", field.Name)
@@ -57832,7 +60791,147 @@ return function(context)
 end
 
 end
-__ratlas_modules[76] = function()
+__ratlas_modules[116] = function()
+return function(context)
+	local function fightFieldMobs(v132, v133)
+		local spawner = context.monsterSpawners()[v132]
+		local v135 = context.monsterSpawners()[v133]
+		if not spawner or context.mobCooldown(spawner) then
+			return
+		end
+		local cactusField = spawner.Name == "WerewolfCave" and workspace.FlowerZones["Cactus Field"]
+			or context.getFieldAt(spawner.Position)
+
+		if not cactusField or not context.availableFields()[cactusField.Name] then
+			context.logger().log("No field found for", cactusField.Name, "or field not unlocked")
+			context.monsterSpawners()[spawner.Name] = nil
+
+			if v135 then
+				context.monsterSpawners()[v135.Name] = nil
+			end
+
+			return
+		end
+
+		local v136 = {}
+		local v137 = 0
+		local v138 = 0
+		local v139 = string.find(spawner.Name, "ForestMantis") ~= nil
+		local now, v140, v141 = os.clock()
+		local v142 = {}
+
+		for _, v143 in ipairs({ spawner, v135 }) do
+			table.insert(v142, v143.MonsterType)
+			v138 += 1
+
+			context.threads:Add(v143.Name, function()
+				while context.tracked() do
+					if not context.RunService.Heartbeat:Wait() then
+						break
+					end
+
+					if not v143.timer.Visible then
+						for k in pairs(context.tracked().mobs) do
+							if string.find(k.Name, v143.MonsterType) then
+								local HumanoidRootPart = k:FindFirstChild("HumanoidRootPart")
+
+								if HumanoidRootPart then
+									if not v141 and context.getFieldAt(HumanoidRootPart.Position) == cactusField then
+										v141 = true
+									end
+
+									v136[k] = HumanoidRootPart.Position
+								end
+							end
+						end
+					else
+						v137 += 1
+						break
+					end
+				end
+			end)
+		end
+
+		context.reportStatus(3)
+		context.setField(cactusField.Name)
+		context.logger().log("Killing", table.concat(v142, ", "))
+
+		while context.getFieldAt(context.getRootPart().Position) ~= context.currentField() and os.clock() - now < 30 do
+			if not context.RunService.Heartbeat:Wait() then
+				break
+			end
+			local ok, result = pcall(context.goToField)
+
+			if not ok and result ~= "return" then
+				task.wait()
+				context.logger().warn(result)
+			end
+		end
+
+		local now2 = os.clock()
+
+		while not v141 and os.clock() - now2 < 2 do
+			context.RunService.Heartbeat:Wait()
+		end
+
+		if not v141 then
+			context.setTimer(spawner.Name, os.time() + 300)
+			return
+		end
+		local exitTo = nil
+
+		while true do
+			if v137 ~= v138 and os.clock() - now2 < 30 then
+				if not context.RunService.Heartbeat:Wait() then
+					exitTo = 1
+					break
+				elseif context.getFieldAt(context.getRootPart().Position) == cactusField then
+					if v139 then
+						if not v140 or v140 == "left" then
+							context.walkTo(cactusField.Position - Vector3.new(0, 0, 15), true, 8)
+							v140 = "right"
+						else
+							context.walkTo(cactusField.Position + Vector3.new(0, 0, 15), true, 8)
+							v140 = "left"
+						end
+					end
+
+					task.wait(0.5)
+					context.disableJumpRequests()
+					task.wait(1)
+					continue
+				end
+
+				break
+			else
+				exitTo = 1
+				break
+			end
+		end
+
+		if exitTo ~= 1 then
+			return
+		end
+
+		for _, v143 in pairs({ spawner, v135 }) do
+			context.threads:Cancel(v143.Name .. "pos")
+			context.threads:Cancel(v143.Name .. "timer")
+		end
+
+		for _, v143 in pairs(v136) do
+			local stats = context.discord.stats
+			stats["Total Bug Kills"] = stats["Total Bug Kills"] + 1
+			context.farmFor({ ignoreprio = true, loot2 = true, loot = true, origin = v143, range = 25 }, 9)
+		end
+
+		return true
+	end
+
+	return fightFieldMobs
+end
+
+end
+__ratlas_modules[117] = function()
 return function(getConfig, getState, findPuffshroom, findSprout, runSpawner)
 	return function()
 		if
@@ -57891,7 +60990,7 @@ return function(getConfig, getState, findPuffshroom, findSprout, runSpawner)
 end
 
 end
-__ratlas_modules[77] = function()
+__ratlas_modules[118] = function()
 return function(getLogger)
 	return {
 		bond = {
@@ -58248,7 +61347,91 @@ return function(getLogger)
 end
 
 end
-__ratlas_modules[78] = function()
+__ratlas_modules[119] = function()
+return function(context)
+	local function claimNpcQuest(label)
+		local v134 = 0
+		local dialog = context.gameGui.Dialog
+		local OnettWithStickers, imageLabel
+
+		if label ~= "Onett" then
+			OnettWithStickers = workspace.NPCs[label]
+			imageLabel = OnettWithStickers.Platform.AlertPos.AlertGui.ImageLabel
+		else
+			OnettWithStickers = workspace.NPCs:FindFirstChild("Onett With Stickers") or workspace.NPCs.Onett
+			imageLabel = OnettWithStickers.Platform.AlertPos.AlertGui.ImageLabel
+		end
+
+		if
+			imageLabel.ImageTransparency == 0
+			or not (label ~= "Polar Bear" or context.gameApi():Cache({ "NPCs", label }))
+		then
+			context.logger().log("Auto Quest: Claiming", label)
+			local exitTo = nil
+
+			while true do
+				if
+					not (v134 < 3)
+					or not (
+						imageLabel.ImageTransparency == 0
+						or not (label ~= "Polar Bear" or context.gameApi():Cache({ "NPCs", label }))
+					)
+				then
+					exitTo = 1
+					break
+				else
+					if not context.RunService.Heartbeat:Wait() then
+						exitTo = 1
+						break
+					else
+						v134 += 1
+						context.goTo(OnettWithStickers.Platform.Position, label)
+						context.secureCall()(context.gameApi().NPCs, context.localPlayer, OnettWithStickers)
+						local now = os.clock()
+
+						while not dialog.Visible and os.clock() - now < 2 do
+							context.RunService.Heartbeat:Wait()
+						end
+
+						if dialog.Visible then
+							context.questData().data = nil
+							context.skipDialog(dialog, true)
+							task.wait(0.5)
+							continue
+						end
+					end
+
+					break
+				end
+			end
+
+			if exitTo ~= 1 then
+				context.logger().warn("Failed to open", label, "dialog")
+				return
+			end
+			context.questData().data = nil
+			context.questData().data2 = nil
+			context.questData().time = nil
+
+			if
+				v134 > 1
+				and (
+					not context.cfg().webhook.enabled
+					or not context.cfg().webhook.questdone2
+					or context.cfg().webhook.url == ""
+				)
+			then
+				local stats = context.discord.stats
+				stats["Quests Done"] = stats["Quests Done"] + 1
+			end
+		end
+	end
+
+	return claimNpcQuest
+end
+
+end
+__ratlas_modules[120] = function()
 return function(context)
 	local runAutoQuest
 	runAutoQuest = function(options)
@@ -58282,7 +61465,7 @@ return function(context)
 							)
 						)
 					then
-						context.v132(k)
+						context.claimNpcQuest(k)
 					end
 				else
 					if not context.questData().beebear then
@@ -58297,7 +61480,7 @@ return function(context)
 					if not context.questData().beebear then
 						context.cfg().autoquest.claim2[k] = nil
 					else
-						context.v132(context.questData().beebear)
+						context.claimNpcQuest(context.questData().beebear)
 					end
 				end
 			end
@@ -60570,7 +63753,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[79] = function()
+__ratlas_modules[121] = function()
 return function(context)
 	local rbc
 	rbc = {
@@ -60925,7 +64108,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[80] = function()
+__ratlas_modules[122] = function()
 return function(context)
 	local rbcAmuletCheck
 	rbcAmuletCheck = function()
@@ -62246,7 +65429,7 @@ return function(context)
 						or not (context.Lighting.ClockTime >= 19 or not not (context.Lighting.ClockTime <= 5))
 					)
 				then
-					context.nightMemoryMatch()
+					context.farmFireflies()
 				end
 
 				if context.cfg().sprouts.enabled then
@@ -62502,16 +65685,180 @@ return function(context)
 end
 
 end
-__ratlas_modules[81] = function()
+__ratlas_modules[123] = function()
 return function(context)
-	local progression = __ratlas_require(82)()
-	progression.HatchEgg = __ratlas_require(83)(context)
-	progression.Handle = __ratlas_require(84)(context)
+	local function findPartyMob(targetField)
+		local partyMobTrackers = {
+			["Party Cogmower"] = "partycog",
+			["Party Cogturret"] = "partycogturret",
+			["Party Mechsquito"] = "partymech",
+			["Party Mega Mechsquito"] = "partymegamech",
+		}
+
+		local closestMob = nil
+
+		for _, mobName in ipairs({
+			"Party Cogmower",
+			"Party Cogturret",
+			"Party Mechsquito",
+			"Party Mega Mechsquito",
+		}) do
+			if not context.cfg().beesmas.partymobsbl2 or not context.cfg().beesmas.partymobsbl2[mobName] then
+				for k in pairs(context.tracked()[partyMobTrackers[mobName]]) do
+					local Body = k:FindFirstChild("Body")
+
+					if Body then
+						local field = context.getFieldAt(Body.Position)
+
+						if
+							not (
+								not field
+								or not (
+									not targetField and context.availableFields()[field.Name]
+									or field.Name == targetField
+								)
+							)
+						then
+							local distance = context.distanceTo(Body.Position)
+
+							if not closestMob or distance < closestMob.d then
+								closestMob = { name = mobName, d = distance, v = Body, field = field.Name }
+							end
+						end
+					end
+				end
+
+				if not closestMob then
+					continue
+				end
+				return closestMob
+			end
+		end
+	end
+
+	local doRoboParty
+
+	doRoboParty = function()
+		local partyMob = findPartyMob()
+
+		if partyMob then
+			if
+				not (
+					not context.cfg().combat.demonmask
+					or not context.cfg().combat.dmwhitelist
+					or not context.cfg().combat.dmwhitelist["Robo Party"]
+				)
+			then
+				if not context.localPlayer.Character:FindFirstChild("Demon Mask") then
+					context.equipAccessory("Demon Mask")
+				end
+			end
+
+			local now = os.clock()
+			local field = partyMob.field
+			local name = partyMob.name
+			context.logger().log("Robo Party: Killing", partyMob.name, "in", field)
+			context.reportStatus(3)
+			context.setField(field)
+
+			while os.clock() - now < 4 do
+				if not context.RunService.Heartbeat:Wait() then
+					break
+				end
+
+				if partyMob then
+					now = os.clock()
+				end
+
+				partyMob = findPartyMob(field)
+
+				if not (not partyMob or partyMob.name == name) then
+					context.logger().log("Robo Party: Killing", partyMob.name, "in", field)
+					name = partyMob.name
+				end
+
+				if field ~= "Mountain Top Field" or not context.tracked().mondo then
+					local avoidMap = {}
+					context.goToField()
+
+					if not (not context.cfg().autofarm.autosprinkler or context.farmState.field == field) then
+						context.farmState:Handle()
+					end
+
+					for _, trackerKey in ipairs({ "partymech", "partycog", "partycogturret", "partymegamech" }) do
+						for k in pairs(context.tracked()[trackerKey]) do
+							local Body = k:FindFirstChild("Body")
+
+							if Body then
+								avoidMap[Body.Position] = 20
+							end
+						end
+					end
+
+					local roboParty = context.cfg().combat.stingers
+						and context.cfg().combat.wlstingers
+						and context.cfg().combat.wlstingers["Robo Party"]
+					local roboParty2 = context.cfg().combat.starsaw
+						and context.cfg().combat.wlstarsaw
+						and context.cfg().combat.wlstarsaw["Robo Party"]
+
+					if not (not roboParty and not roboParty2) then
+						context.useItems({ Skip = true, Stingers = roboParty, Starsaw = roboParty2 })
+					end
+
+					context.farmStep({
+						loot = true,
+						avoid = avoidMap,
+						origin = partyMob and partyMob.v.Position or nil,
+						range = partyMob and 34 or nil,
+					})
+				else
+					context.killMondo(true, true)
+				end
+			end
+
+			error("return", 0)
+		end
+
+		if not (not context.cfg().beesmas.partyspawn or not context.toyUse():Do("Robo Party Cake", true)) then
+			if
+				not (
+					not context.cfg().combat.demonmask
+					or not context.cfg().combat.dmwhitelist
+					or not context.cfg().combat.dmwhitelist["Robo Party"]
+				)
+			then
+				if not context.localPlayer.Character:FindFirstChild("Demon Mask") then
+					context.equipAccessory("Demon Mask")
+				end
+			end
+
+			if context.toyUse():Do("Robo Party Cake") then
+				local now = os.clock()
+
+				while not findPartyMob() and os.clock() - now < 8 do
+					context.RunService.Heartbeat:Wait()
+				end
+
+				doRoboParty()
+			end
+		end
+	end
+
+	return doRoboParty
+end
+
+end
+__ratlas_modules[124] = function()
+return function(context)
+	local progression = __ratlas_require(125)()
+	progression.HatchEgg = __ratlas_require(126)(context)
+	progression.Handle = __ratlas_require(127)(context)
 	return progression
 end
 
 end
-__ratlas_modules[82] = function()
+__ratlas_modules[125] = function()
 return function()
 	return {
 		default = {
@@ -62710,7 +66057,7 @@ return function()
 end
 
 end
-__ratlas_modules[83] = function()
+__ratlas_modules[126] = function()
 return function(context)
 	return function(progression, honeycomb, eggType)
 		if next(honeycomb) then
@@ -62823,7 +66170,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[84] = function()
+__ratlas_modules[127] = function()
 return function(context)
 	return function(progression)
 		if progression.time then
@@ -63758,7 +67105,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[85] = function()
+__ratlas_modules[128] = function()
 return function(context)
 	local function runFarmTasks()
 		if context.cfg().beesmas.roboparty then
@@ -63835,7 +67182,7 @@ return function(context)
 					or not (context.Lighting.ClockTime >= 19 or not not (context.Lighting.ClockTime <= 5))
 				)
 			then
-				context.nightMemoryMatch()
+				context.farmFireflies()
 			end
 
 			if context.cfg().sprouts.enabled then
@@ -64392,7 +67739,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[86] = function()
+__ratlas_modules[129] = function()
 return function(
 	controls,
 	threads,
@@ -64471,7 +67818,90 @@ return function(
 end
 
 end
-__ratlas_modules[87] = function()
+__ratlas_modules[130] = function()
+return function(context)
+	if not isfolder("atlas") then
+		makefolder("atlas")
+	end
+
+	writefile("atlas/default.json", context.HttpService:JSONEncode(context.cfg()))
+
+	if context.selectedConfig then
+		context.state().config = context.selectedConfigName
+		context.mergeTable(context.cfg(), context.selectedConfig)
+	elseif isfile("atlas-" .. context.localPlayer.Name .. ".json") then
+		local lastConfigName = readfile("atlas-" .. context.localPlayer.Name .. ".json")
+
+		if isfile("atlas/" .. lastConfigName) then
+			local ok, result =
+				pcall(context.HttpService.JSONDecode, context.HttpService, readfile("atlas/" .. lastConfigName))
+
+			if not ok then
+				warn(result)
+				context.ui().Notify("Config Error", "Failed to load config")
+			else
+				context.state().config = string.gsub(lastConfigName, "%.json$", "")
+				context.mergeTable(context.cfg(), result)
+			end
+		end
+	end
+
+	if not context.state().config then
+		context.state().config = "Preset 1"
+
+		if not isfile("atlas/Preset 1.json") then
+			context.saveConfig()
+		else
+			local ok, result =
+				pcall(context.HttpService.JSONDecode, context.HttpService, readfile("atlas/Preset 1.json"))
+
+			if not ok then
+				warn(result)
+				context.ui().Notify("Config Error", "Failed to load config")
+			else
+				context.mergeTable(context.cfg(), result)
+			end
+		end
+	end
+
+	if isfile("atlascache-" .. context.localPlayer.Name .. ".json") then
+		local ok, result = pcall(
+			context.HttpService.JSONDecode,
+			context.HttpService,
+			readfile("atlascache-" .. context.localPlayer.Name .. ".json")
+		)
+
+		if not ok then
+			warn(result)
+			context.ui().Notify("Timers Error", "Failed to load timers")
+		else
+			context.setCache(result)
+			result.WealthClock = nil
+		end
+	end
+
+	if isfile("atlasplanters-" .. context.localPlayer.Name .. ".json") then
+		local ok, timers = pcall(
+			context.HttpService.JSONDecode,
+			context.HttpService,
+			readfile("atlasplanters-" .. context.localPlayer.Name .. ".json")
+		)
+
+		if not ok then
+			warn(timers)
+			context.ui().Notify("Timers Error", "Failed to load planter monthly timers")
+		else
+			context.planterInfo.timers = timers
+		end
+	end
+
+	context.cfg().vars.movement = "Walk"
+	context.cfg().combat.crabmethod = "Walk"
+	context.cfg().combat.commandomethod = "Walk"
+end
+
+end
+__ratlas_modules[131] = function()
 return function(context)
 	local patternFolder, faceFolder, Puffshrooms, followFolder, Badges
 
@@ -65203,7 +68633,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[88] = function()
+__ratlas_modules[132] = function()
 return function(context)
 	do
 		local combat = context.controls.combat
@@ -65392,7 +68822,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[89] = function()
+__ratlas_modules[133] = function()
 return function(context)
 	do
 		local quests = context.controls.quests
@@ -65555,7 +68985,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[90] = function()
+__ratlas_modules[134] = function()
 return function(context)
 	do
 		local planters = context.controls.planters
@@ -65982,7 +69412,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[91] = function()
+__ratlas_modules[135] = function()
 return function(context)
 	local toys = context.controls.toys
 
@@ -66850,7 +70280,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[92] = function()
+__ratlas_modules[136] = function()
 return function(context)
 	do
 		local rbcFolder = context.controls.rbc.AddFolder("Robo Bear Challenge")
@@ -67094,7 +70524,7 @@ more accurate dodging]],
 end
 
 end
-__ratlas_modules[93] = function()
+__ratlas_modules[137] = function()
 return function(context)
 	do
 		local webhook = context.controls.webhook
@@ -67378,7 +70808,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[94] = function()
+__ratlas_modules[138] = function()
 return function(context)
 	do
 		local config = context.controls.config
@@ -67659,7 +71089,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[95] = function()
+__ratlas_modules[139] = function()
 return function(context)
 	do
 		local debug_ = context.controls.debug
@@ -68759,6 +72189,38 @@ local function runRatlas(selectedConfigName, selectedConfig)
 		local mobileToggleButton, controls, currentField, position, currentFieldName, vector, availableFields, setField, getFieldAt, isPathClear
 		local randomFieldPosition, updateAvailableFields, tracked, watchBalloons, watchClouds, watchDupedTokens, watchStations, watchAlerts, watchFlames, watchFlowers
 		local watchBlooms, watchNpcBees, watchRbcMobs, findMeteor
+		local live = {
+			cache = function()
+				return cache
+			end,
+			cfg = function()
+				return cfg
+			end,
+			currentField = function()
+				return currentField
+			end,
+			gameApi = function()
+				return gameApi
+			end,
+			inventory = function()
+				return inventory
+			end,
+			logger = function()
+				return logger
+			end,
+			monsterSpawners = function()
+				return monsterSpawners
+			end,
+			secureCall = function()
+				return secureCall
+			end,
+			state = function()
+				return state
+			end,
+			tracked = function()
+				return tracked
+			end,
+		}
 
 		do
 			ScreenGui.ScreenInsets = Enum.ScreenInsets.None
@@ -68910,462 +72372,83 @@ local function runRatlas(selectedConfigName, selectedConfig)
 			isDesktop = _G.desktop or isDesktop
 			__ratlas_require(18)(uiParts, uicolor, color_3, color_4, color_5)
 
-			do
-				local TextService = getService("TextService")
+			__ratlas_require(19)({
+				cfg = live.cfg,
+				dragState = function()
+					return dragState
+				end,
+				logger = live.logger,
+				state = live.state,
+				threadCount = function()
+					return threadCount
+				end,
+				vector24 = function()
+					return vector24
+				end,
+				visible = function()
+					return visible
+				end,
+				setDragState = function(value)
+					dragState = value
+				end,
+				setThreadCount = function(value)
+					threadCount = value
+				end,
+				setVisible = function(value)
+					visible = value
+				end,
+				HttpService = HttpService,
+				ScreenGui = ScreenGui,
+				TweenService = TweenService,
+				color_ = color_,
+				discord = discord,
+				getService = getService,
+				isDesktop = isDesktop,
+				localPlayer = localPlayer,
+				serializeTable = serializeTable,
+				threads = threads,
+				uiParts = uiParts,
+			})
 
-				if ScreenGui:FindFirstChild("Console") then
-					ScreenGui.Console:Destroy()
-				end
+			local ScrollingFrame = __ratlas_require(20)({
+				cfg = live.cfg,
+				dragState = function()
+					return dragState
+				end,
+				logger = live.logger,
+				mobileToggleButton = function()
+					return mobileToggleButton
+				end,
+				state = live.state,
+				vector22 = function()
+					return vector22
+				end,
+				visible = function()
+					return visible
+				end,
+				setDragState = function(value)
+					dragState = value
+				end,
+				setVector2 = function(value)
+					vector2 = value
+				end,
+				setVector22 = function(value)
+					vector22 = value
+				end,
+				setVisible = function(value)
+					visible = value
+				end,
+				ImageLabel = ImageLabel,
+				ScreenGui = ScreenGui,
+				TweenService = TweenService,
+				color_2 = color_2,
+				fieldClones = fieldClones,
+				isDesktop = isDesktop,
+				title = title,
+				uiParts = uiParts,
+			})
 
-				logger.visible = false
-				local Frame8 = Instance.new("Frame")
-				Frame8.Name = "Console"
-				Frame8.Active = true
-				Frame8.BackgroundColor3 = color_
-				Frame8.BackgroundTransparency = 0.05
-				Frame8.BorderSizePixel = 0
-				Frame8.ClipsDescendants = true
-				Frame8.Position = UDim2.new(0, isDesktop and 775 or 475, 0, 100)
-				Frame8.Size = UDim2.new(0, vector24.X, 0, vector24.Y)
-				Frame8.Visible = false
-				Frame8.Parent = ScreenGui
-				local ScrollingFrame = Instance.new("ScrollingFrame")
-				ScrollingFrame.AutomaticCanvasSize = Enum.AutomaticSize.XY
-				ScrollingFrame.BackgroundTransparency = 1
-				ScrollingFrame.BorderSizePixel = 0
-				ScrollingFrame.CanvasSize = UDim2.new()
-				ScrollingFrame.ElasticBehavior = Enum.ElasticBehavior.Never
-				ScrollingFrame.ScrollBarThickness = 6
-				ScrollingFrame.ScrollingDirection = Enum.ScrollingDirection.XY
-				ScrollingFrame.Position = UDim2.new(0, 5, 0, 30)
-				ScrollingFrame.Size = UDim2.new(1, -10, 1, -35)
-				ScrollingFrame.Parent = Frame8
-				local UIListLayout3 = Instance.new("UIListLayout")
-				UIListLayout3.SortOrder = Enum.SortOrder.LayoutOrder
-				UIListLayout3.Padding = UDim.new(0, 4)
-				UIListLayout3.Parent = ScrollingFrame
-				local Frame9 = Instance.new("Frame")
-				Frame9.Name = "Resize"
-				Frame9.BackgroundTransparency = 1
-				Frame9.BorderSizePixel = 0
-				Frame9.Position = UDim2.new(1, -20, 1, -20)
-				Frame9.Size = UDim2.new(0, 20, 0, 20)
-				Frame9.Parent = Frame8
-				local UICorner5 = Instance.new("UICorner")
-				UICorner5.CornerRadius = UDim.new(0, 5)
-				UICorner5.Parent = Frame8
-
-				Frame9.InputBegan:Connect(function(n)
-					if
-						n.UserInputType == Enum.UserInputType.MouseButton1
-						or n.UserInputType == Enum.UserInputType.Touch
-					then
-						if not dragState then
-							dragState = {}
-						end
-
-						dragState[Frame8] = "resize2"
-					end
-				end)
-
-				local clone = uiParts.bar:Clone()
-				local indicator = clone.Indicator
-				clone.Title.Text = "Ratlas Console"
-				clone.Parent = Frame8
-
-				clone.InputBegan:Connect(function(n)
-					if
-						n.UserInputType == Enum.UserInputType.MouseButton1
-						or n.UserInputType == Enum.UserInputType.Touch
-					then
-						if not dragState then
-							dragState = {}
-						end
-
-						dragState[Frame8] = { n.Position, Frame8.Position }
-					end
-				end)
-
-				indicator.MouseButton1Click:Connect(function()
-					visible = not visible
-					clone.Frame.Visible = visible
-					TweenService
-						:Create(Frame8, TweenInfo.new(0.1, Enum.EasingStyle.Linear, Enum.EasingDirection.In), {
-							Size = visible and UDim2.new(0, vector24.X, 0, vector24.Y)
-								or UDim2.new(0, vector24.X, 0, 25),
-						})
-						:Play()
-					TweenService:Create(
-						indicator,
-						TweenInfo.new(0.1, Enum.EasingStyle.Linear, Enum.EasingDirection.In),
-						{ Rotation = visible and 90 or 180 }
-					):Play()
-				end)
-
-				logger.toggle = function(visible2)
-					logger.visible = visible2
-					Frame8.Visible = visible2
-				end
-
-				logger.size = function()
-					return Frame8.AbsoluteSize, Frame8.AbsolutePosition
-				end
-
-				local now = os.clock()
-				local pendingLogs = {}
-				local consoleLines = {}
-				local consoleLabels = {}
-
-				logger.print = function(level, textColor3, ...)
-					local args = { ... }
-					local message
-
-					if level ~= "Table" then
-						for i = 1, #args do
-							args[i] = tostring(args[i])
-						end
-
-						message = table.concat(args, " ")
-					else
-						local formattedArgs = table.create(#args)
-
-						for i = 1, #args do
-							local argValue = args[i]
-
-							if type(argValue) ~= "table" then
-								argValue = { argValue }
-							end
-
-							formattedArgs[i] = serializeTable(argValue)
-						end
-
-						message = table.concat(formattedArgs, "\n")
-					end
-
-					local prefix = "[" .. os.date("%X") .. "] [" .. level .. "] "
-					local atBottom = ScrollingFrame.CanvasPosition.Y
-						>= ScrollingFrame.AbsoluteCanvasSize.Y - ScrollingFrame.AbsoluteWindowSize.Y - 5
-
-					for match in string.gmatch(message, "([^\n]+)") do
-						local text = prefix .. match
-						local textSize = TextService:GetTextSize(text, 14, Enum.Font.Ubuntu, Vector2.new(math.huge, 0))
-						prefix = ""
-						local TextLabel3 = Instance.new("TextLabel")
-						TextLabel3.BackgroundTransparency = 1
-						TextLabel3.Font = Enum.Font.Ubuntu
-						TextLabel3.Text = text
-						TextLabel3.TextSize = 14
-						TextLabel3.TextColor3 = textColor3
-						TextLabel3.TextXAlignment = Enum.TextXAlignment.Left
-						TextLabel3.Size = UDim2.new(0, textSize.X, 0, 15)
-						TextLabel3.Parent = ScrollingFrame
-						table.insert(consoleLabels, TextLabel3)
-
-						if not state.disconnect and not (not cfg.webhook.dashboard or cfg.webhook.key == "") then
-							local insert = table.insert
-							local v77 = pendingLogs
-							local logEntry = {}
-							local timestamp = DateTime.now()
-
-							do
-								local values = table.pack(match, level, timestamp:ToIsoDate())
-								table.move(values, 1, values.n, 1, logEntry)
-							end
-
-							insert(v77, logEntry)
-
-							if not now or os.clock() - now >= 40 then
-								local batch = table.clone(pendingLogs)
-								table.clear(pendingLogs)
-								now = os.clock()
-								local payloadLogs = {}
-
-								for _, batchEntry in ipairs(batch) do
-									table.insert(payloadLogs, {
-										timestamp = batchEntry[3],
-										log_level = batchEntry[2] == "Warn" and "warning"
-											or batchEntry[2] == "Error" and "error"
-											or "info",
-										content = batchEntry[1],
-									})
-								end
-
-								threadCount += 1
-
-								threads:Add(threadCount, function()
-									httprequest({
-										Headers = {
-											["Content-Type"] = "application/json",
-											["X-API-Key"] = cfg.webhook.key,
-										},
-										Method = "POST",
-										Url = "https://api.gumtune.net/logs/batch_new",
-										Body = HttpService:JSONEncode({
-											roblox_account_id = tostring(localPlayer.UserId),
-											logs = payloadLogs,
-										}),
-									}, "Failed to send logs to dashboard:")
-								end)
-							end
-						end
-
-						if #consoleLabels > 30 then
-							local oldestLabel = table.remove(consoleLabels, 1)
-
-							if
-								not state.disconnect
-								and not (not cfg.webhook.enabled or not cfg.webhook.console or cfg.webhook.url == "")
-							then
-								table.insert(consoleLines, oldestLabel.Text)
-
-								if #consoleLines >= 20 then
-									local linesCopy = table.clone(consoleLines)
-									table.clear(consoleLines)
-									threadCount += 1
-
-									threads:Add(threadCount, function()
-										discord.Send(
-											"Ratlas Console",
-											"```" .. table.concat(linesCopy, "\n") .. "```",
-											true
-										)
-									end)
-								end
-							end
-
-							oldestLabel:Destroy()
-						end
-					end
-
-					if atBottom then
-						ScrollingFrame.CanvasPosition = Vector2.new(0, ScrollingFrame.AbsoluteCanvasSize.Y)
-					end
-				end
-			end
-
-			logger.log = function(...)
-				logger.print("Info", Color3.fromRGB(255, 255, 255), ...)
-			end
-
-			logger.debug = function(...)
-				logger.print("Debug", Color3.fromRGB(255, 255, 255), ...)
-			end
-
-			logger.warn = function(...)
-				logger.print("Warn", Color3.fromRGB(255, 230, 30), ...)
-			end
-
-			logger.error = function(...)
-				logger.print("Error", Color3.fromRGB(255, 0, 0), ...)
-			end
-
-			logger.table = function(...)
-				logger.print("Table", Color3.fromRGB(255, 255, 255), ...)
-			end
-
-			do
-				local ImageButton2 = Instance.new("ImageButton")
-				ImageButton2.Name = "Button"
-				ImageButton2.BackgroundTransparency = 1
-				ImageButton2.Image = "rbxasset://textures/ui/TopBar/iconBase.png"
-				ImageButton2.Position = UDim2.new(0.5, -22, 0, 12)
-				ImageButton2.Size = UDim2.new(0, 44, 0, 44)
-				ImageButton2.Parent = ScreenGui
-				ImageButton2.Visible = false
-				local UICorner5 = Instance.new("UICorner")
-				UICorner5.Name = "UICorner"
-				UICorner5.CornerRadius = UDim.new(0, 6)
-				UICorner5.Parent = ImageButton2
-				local ImageLabel4 = Instance.new("ImageLabel")
-				ImageLabel4.Name = "Image"
-				ImageLabel4.BackgroundTransparency = 1
-				ImageLabel4.Image = "rbxassetid://120901539385431"
-				ImageLabel4.Position = UDim2.new(0, 8, 0, 8)
-				ImageLabel4.Size = UDim2.new(0, 28, 0, 28)
-				ImageLabel4.Parent = ImageButton2
-
-				ImageButton2.InputBegan:Connect(function(n)
-					if
-						n.UserInputType == Enum.UserInputType.MouseButton1
-						or n.UserInputType == Enum.UserInputType.Touch
-					then
-						if not dragState then
-							dragState = {}
-						end
-
-						dragState[ImageButton2] = { n.Position, ImageButton2.Position }
-					end
-				end)
-
-				ImageButton2.MouseButton1Click:Connect(function()
-					state.mobiletoggle = mobileToggleButton.Visible
-					mobileToggleButton.Visible = not mobileToggleButton.Visible
-
-					if cfg.misc.console then
-						logger.toggle(mobileToggleButton.Visible)
-					end
-				end)
-			end
-
-			local UICorner5 = Instance.new("UICorner")
-			UICorner5.CornerRadius = UDim.new(0, 5)
-			UICorner5.Parent = ImageLabel
-
-			do
-				local clone = uiParts.bar:Clone()
-				local indicator = clone.Indicator
-				clone.Title.Text = title
-				clone.Parent = ImageLabel
-
-				clone.InputBegan:Connect(function(n)
-					if
-						n.UserInputType == Enum.UserInputType.MouseButton1
-						or n.UserInputType == Enum.UserInputType.Touch
-					then
-						if not dragState then
-							dragState = {}
-						end
-
-						dragState[ImageLabel] = { n.Position, ImageLabel.Position }
-					end
-				end)
-
-				indicator.MouseButton1Click:Connect(function()
-					visible = not visible
-					clone.Frame.Visible = visible
-					TweenService
-						:Create(ImageLabel, TweenInfo.new(0.1, Enum.EasingStyle.Linear, Enum.EasingDirection.In), {
-							Size = visible and UDim2.new(0, vector22.X, 0, vector22.Y)
-								or UDim2.new(0, vector22.X, 0, 25),
-						})
-						:Play()
-					TweenService:Create(
-						indicator,
-						TweenInfo.new(0.1, Enum.EasingStyle.Linear, Enum.EasingDirection.In),
-						{ Rotation = visible and 90 or 180 }
-					):Play()
-				end)
-			end
-
-			local Frame8 = Instance.new("Frame")
-			Frame8.Name = "TabButtons"
-			Frame8.BackgroundColor3 = color_2
-			Frame8.BackgroundTransparency = 1
-			Frame8.BorderSizePixel = 0
-			Frame8.Position = UDim2.new(0, 0, 0, 25)
-			Frame8.Size = UDim2.new(0, 90, 1, -25)
-			Frame8.Parent = ImageLabel
-			local ScrollingFrame = Instance.new("ScrollingFrame")
-			ScrollingFrame.AutomaticCanvasSize = Enum.AutomaticSize.Y
-			ScrollingFrame.BackgroundTransparency = 1
-			ScrollingFrame.BorderSizePixel = 0
-			ScrollingFrame.CanvasSize = UDim2.new()
-			ScrollingFrame.ScrollBarThickness = 0
-			ScrollingFrame.ScrollingDirection = Enum.ScrollingDirection.Y
-			ScrollingFrame.Position = UDim2.new(0, 5, 0, 5)
-			ScrollingFrame.Size = UDim2.new(1, 0, 1, 0)
-			ScrollingFrame.Parent = Frame8
-			local UIPadding2 = Instance.new("UIPadding")
-			UIPadding2.PaddingRight = UDim.new(0, 10)
-			UIPadding2.PaddingBottom = UDim.new(0, 10)
-			UIPadding2.Parent = ScrollingFrame
-			local UIListLayout3 = Instance.new("UIListLayout")
-			UIListLayout3.SortOrder = Enum.SortOrder.LayoutOrder
-			UIListLayout3.Padding = UDim.new(0, 4)
-			UIListLayout3.Parent = ScrollingFrame
-
-			if isDesktop then
-				Frame8.BackgroundTransparency = 0
-				ImageLabel.Size = UDim2.new(0, 750, 0, 400)
-				vector2 = Vector2.new(750, 400)
-				vector22 = Vector2.new(750, 400)
-				local UICorner6 = Instance.new("UICorner")
-				UICorner6.CornerRadius = UDim.new(0, 5)
-				UICorner6.Parent = Frame8
-			end
-
-			local Frame9 = Instance.new("Frame")
-			Frame9.Name = "Resize"
-			Frame9.BackgroundTransparency = 1
-			Frame9.BorderSizePixel = 0
-			Frame9.Position = UDim2.new(1, -20, 1, -20)
-			Frame9.Size = UDim2.new(0, 20, 0, 20)
-			Frame9.Parent = ImageLabel
-			Frame9.ZIndex = 2
-
-			Frame9.InputBegan:Connect(function(n)
-				if
-					n.UserInputType == Enum.UserInputType.MouseButton1
-					or n.UserInputType == Enum.UserInputType.Touch
-				then
-					if not dragState then
-						dragState = {}
-					end
-
-					dragState[ImageLabel] = "resize"
-				end
-			end)
-
-			local Frame10 = Instance.new("Frame")
-			Frame10.Name = "SearchBox"
-			Frame10.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-			Frame10.BackgroundTransparency = 0.96
-			Frame10.BorderSizePixel = 0
-			Frame10.Size = UDim2.new(1, 0, 0, 23)
-			Frame10.Parent = ScrollingFrame
-			local Frame11 = Instance.new("Frame")
-			Frame11.Name = "Divider"
-			Frame11.BackgroundColor3 = Color3.fromRGB(56, 56, 56)
-			Frame11.BorderSizePixel = 0
-			Frame11.Position = UDim2.new(0, 0, 0, 28)
-			Frame11.Size = UDim2.new(1, 0, 0, 2)
-			Frame11.Parent = ScrollingFrame
-			local UICorner6 = Instance.new("UICorner")
-			UICorner6.CornerRadius = UDim.new(0, 4)
-			UICorner6.Parent = Frame10
-			local TextBox = Instance.new("TextBox")
-			TextBox.BackgroundTransparency = 1
-			TextBox.Font = Enum.Font.GothamBold
-			TextBox.PlaceholderText = "Search"
-			TextBox.PlaceholderColor3 = Color3.fromRGB(237, 237, 237)
-			TextBox.Text = ""
-			TextBox.TextColor3 = Color3.fromRGB(237, 237, 237)
-			TextBox.TextSize = 11.5
-			TextBox.Position = UDim2.new(0, 0, 0, 0)
-			TextBox.Size = UDim2.new(1, 0, 0, 23)
-			TextBox.Parent = Frame10
-			local ImageLabel4 = Instance.new("ImageLabel")
-			ImageLabel4.Name = "SearchIcon"
-			ImageLabel4.BackgroundTransparency = 1
-			ImageLabel4.Image = "rbxassetid://10734943674"
-			ImageLabel4.Position = UDim2.new(0, 5, 0, 5)
-			ImageLabel4.Size = UDim2.new(0, 12, 0, 12)
-			ImageLabel4.Parent = Frame10
-
-			TextBox.Changed:Connect(function()
-				if #TextBox.Text > 0 and TextBox.Text ~= "Search" then
-					for _, child in ipairs(ScrollingFrame:GetChildren()) do
-						if child.Name == "TextButton" then
-							child.Visible = string.find(string.lower(child.Text), string.lower(TextBox.Text), 1, true)
-								~= nil
-						end
-					end
-
-					for _, fieldClone in pairs(fieldClones) do
-						if string.find(string.lower(fieldClone[1]), string.lower(TextBox.Text), 1, true) then
-							fieldClone[2].Visible = true
-						end
-					end
-				else
-					for _, child in ipairs(ScrollingFrame:GetChildren()) do
-						if child.Name == "TextButton" then
-							child.Visible = true
-						end
-					end
-				end
-			end)
-
-			ui.AddTab = __ratlas_require(19)({
+			ui.AddTab = __ratlas_require(21)({
 				uiParts = uiParts,
 				ScrollingFrame = ScrollingFrame,
 				isDesktop = isDesktop,
@@ -69383,15 +72466,11 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				ReplicatedStorage = ReplicatedStorage,
 				ScreenGui = ScreenGui,
 				color_4 = color_4,
-				cfg = function()
-					return cfg
-				end,
+				cfg = live.cfg,
 				ui = function()
 					return ui
 				end,
-				state = function()
-					return state
-				end,
+				state = live.state,
 				getActiveTabButton = function()
 					return activeTabButton
 				end,
@@ -69422,12 +72501,10 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				end,
 			})
 
-			ui.FarmPrioritiesModal = __ratlas_require(25)({
+			ui.FarmPrioritiesModal = __ratlas_require(27)({
 				ScreenGui = ScreenGui,
 				uiParts = uiParts,
-				cfg = function()
-					return cfg
-				end,
+				cfg = live.cfg,
 				getFarmPriorities = getFarmPriorities,
 				saveConfig = saveConfig,
 				UserInputService = UserInputService,
@@ -69439,12 +72516,10 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				end,
 			})
 
-			ui.LobPrioritiesModal = __ratlas_require(26)({
+			ui.LobPrioritiesModal = __ratlas_require(28)({
 				ScreenGui = ScreenGui,
 				uiParts = uiParts,
-				cfg = function()
-					return cfg
-				end,
+				cfg = live.cfg,
 				lobNames = lobNames,
 				saveConfig = saveConfig,
 				UserInputService = UserInputService,
@@ -69456,12 +72531,10 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				end,
 			})
 
-			ui.Modal = __ratlas_require(27)({
+			ui.Modal = __ratlas_require(29)({
 				ScreenGui = ScreenGui,
 				uiParts = uiParts,
-				cfg = function()
-					return cfg
-				end,
+				cfg = live.cfg,
 				ui = function()
 					return ui
 				end,
@@ -69476,15 +72549,11 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				end,
 			})
 
-			ui.AmuletModal = __ratlas_require(28)({
+			ui.AmuletModal = __ratlas_require(30)({
 				ScreenGui = ScreenGui,
 				uiParts = uiParts,
-				cfg = function()
-					return cfg
-				end,
-				state = function()
-					return state
-				end,
+				cfg = live.cfg,
+				state = live.state,
 				HttpService = HttpService,
 				getUrl = getUrl,
 				saveConfig = saveConfig,
@@ -69498,11 +72567,9 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				end,
 			})
 
-			ui.Notify = __ratlas_require(29)({
+			ui.Notify = __ratlas_require(31)({
 				ScreenGui = ScreenGui,
-				logger = function()
-					return logger
-				end,
+				logger = live.logger,
 				threads = threads,
 			})
 
@@ -69526,25 +72593,19 @@ local function runRatlas(selectedConfigName, selectedConfig)
 			availableFields = {}
 
 			setField, getFieldAt, isPathClear, randomFieldPosition, updateAvailableFields =
-				__ratlas_require(30)({
+				__ratlas_require(32)({
 					availableFields = function()
 						return availableFields
 					end,
-					cfg = function()
-						return cfg
-					end,
-					currentField = function()
-						return currentField
-					end,
+					cfg = live.cfg,
+					currentField = live.currentField,
 					currentFieldName = function()
 						return currentFieldName
 					end,
 					position = function()
 						return position
 					end,
-					state = function()
-						return state
-					end,
+					state = live.state,
 					vector = function()
 						return vector
 					end,
@@ -69564,300 +72625,35 @@ local function runRatlas(selectedConfigName, selectedConfig)
 					getRootPart = getRootPart,
 				})
 
-			tracked = {
-				antfire = {},
-				aphids = {},
-				avoid = {},
-				balloons = {},
-				blooms = {},
-				bubbles = {},
-				clouds = {},
-				cococrab = {},
-				coconuts = {},
-				combococonuts = {},
-				commando = {},
-				crabcoconuts = {},
-				dupedbear = {},
-				dupedsmiley = {},
-				dupedtokens = {},
-				fireflies = {},
-				flames = {},
-				fuzzbombs = {},
-				guiding = {},
-				grenades = {},
-				kingbeetle = {},
-				leaves = {},
-				lobs = {},
-				marks = {},
-				meteors = {},
-				mobs = {},
-				petals = {},
-				planters = {},
-				precise = {},
-				precise2 = {},
-				precisegroup = {},
-				precisemark = {},
-				puffshrooms = {},
-				puppyball = {},
-				showers = {},
-				slots = {},
-				snowbear = {},
-				sprinklers = {},
-				sprouts = {},
-				stickers = {},
-				stumpsnail = {},
-				triangulate = {},
-				tunnelbear = {},
-				totems = {},
-				tokenlink = {},
-				tokens = {},
-				stickbug = {},
-				giftedvicious = {},
-				vicious = {},
-				windy = {},
-				windymob = {},
-				cogs = {},
-				mech = {},
-				cogturrets = {},
-				cogsaws = {},
-				goldcogs = {},
-				megamech = {},
-				partycog = {},
-				partymech = {},
-				partycogturret = {},
-				partymegamech = {},
-			}
+			tracked = __ratlas_require(33)()
 
-			if workspace:FindFirstChild("Collectibles") then
-				connections:Add(
-					"collectibles",
-					workspace.Collectibles.ChildAdded:Connect(function(n)
-						local u = n.FrontDecal.Texture
+			__ratlas_require(34)({
+				tracked = live.tracked,
+				connections = connections,
+			})
 
-						if u == "rbxassetid://1629547638" then
-							tracked.tokenlink[n] = true
-						else
-							tracked.tokens[n] = true
-						end
-					end)
-				)
+			__ratlas_require(35)({
+				tracked = live.tracked,
+				threadCount = function()
+					return threadCount
+				end,
+				setThreadCount = function(value)
+					threadCount = value
+				end,
+				connections = connections,
+				localPlayer = localPlayer,
+			})
 
-				connections:Add(
-					"collectibles2",
-					workspace.Collectibles.ChildRemoved:Connect(function(n)
-						tracked.tokenlink[n] = nil
-						tracked.tokens[n] = nil
-					end)
-				)
-			end
+			__ratlas_require(36)({
+				tracked = live.tracked,
+				connections = connections,
+				getFieldAt = getFieldAt,
+			})
 
-			local slotIcons = {
-				["rbxassetid://3690982763"] = "sprinkler",
-				["rbxassetid://3012679515"] = "coconut",
-				["rbxassetid://2863122826"] = "microconverter",
-				["rbxassetid://2863468407"] = "fielddice",
-				["rbxassetid://1838129169"] = "gumdrops",
-				["rbxassetid://2314214749"] = "stinger",
-			}
-
-			for _, child in ipairs(localPlayer.PlayerGui.ScreenGui.PlayerActivesGui:GetChildren()) do
-				threadCount += 1
-
-				connections:Add(
-					threadCount,
-					child.ChildAdded:Connect(function(n)
-						if n.Name == "ProtoTile" then
-							local H = slotIcons[n.Stage.IconLabel.Image]
-
-							if H then
-								tracked.slots[H] = child
-							end
-						end
-					end)
-				)
-
-				threadCount += 1
-
-				connections:Add(
-					threadCount,
-					child.ChildRemoved:Connect(function(n)
-						if n.Name == "ProtoTile" then
-							local l = slotIcons[n.Stage.IconLabel.Image]
-
-							if l then
-								tracked.slots[l] = nil
-							end
-						end
-					end)
-				)
-
-				local ProtoTile = child:FindFirstChild("ProtoTile")
-
-				if ProtoTile then
-					local slotName = slotIcons[ProtoTile.Stage.IconLabel.Image]
-
-					if slotName then
-						tracked.slots[slotName] = child
-					end
-				end
-			end
-
-			connections:Add(
-				"planters",
-				workspace.Planters.ChildAdded:Connect(function(child)
-					if child.Name == "PlanterBulb" then
-						if child:FindFirstChild("Gui Attach") then
-							local textLabel = child["Gui Attach"]["Planter Gui"].Bar.TextLabel
-
-							table.insert(tracked.planters, {
-								field = getFieldAt(child.Position).Name,
-								position = child.Position,
-								name = string.match(textLabel.Text, "(.+)%s%("),
-								puffshrooms = child.PuffshroomSpores,
-								percent = child.GrowthPercent,
-								textLabel = textLabel,
-							})
-						end
-					end
-				end)
-			)
-
-			connections:Add(
-				"planters2",
-				workspace.Planters.ChildRemoved:Connect(function(child)
-					if child.Name == "PlanterBulb" then
-						if child:FindFirstChild("Gui Attach") then
-							local planterName =
-								string.match(child["Gui Attach"]["Planter Gui"].Bar.TextLabel.Text, "(.+)%s%(")
-
-							for i, planter in ipairs(tracked.planters) do
-								if planter.name == planterName then
-									table.remove(tracked.planters, i)
-									break
-								end
-							end
-						end
-					end
-				end)
-			)
-
-			for _, child in ipairs(workspace.Planters:GetChildren()) do
-				if not (child.Name ~= "PlanterBulb" or not child:FindFirstChild("Gui Attach")) then
-					local textLabel = child["Gui Attach"]["Planter Gui"].Bar.TextLabel
-					local field = getFieldAt(child.Position)
-
-					if field then
-						table.insert(tracked.planters, {
-							field = field.Name,
-							position = child.Position,
-							name = string.match(textLabel.Text, "(.+)%s%("),
-							puffshrooms = child.PuffshroomSpores,
-							percent = child.GrowthPercent,
-							textLabel = textLabel,
-						})
-					end
-				end
-			end
-
-			do
-				local bossMobKeys = {
-					["Coconut Crab (Lvl 12)"] = "cococrab",
-					["King Beetle (Lvl 7)"] = "kingbeetle",
-					["Stump Snail (Lvl 6)"] = "stumpsnail",
-					["Tunnel Bear (Lvl 9)"] = "tunnelbear",
-				}
-
-				local mobTrackers = {
-					Aphid = tracked.aphids,
-					Stick = tracked.stickbug,
-					Snowbear = tracked.snowbear,
-					["Windy Bee"] = tracked.windymob,
-					["Commando Chick"] = tracked.commando,
-					["Gifted Vicious"] = tracked.giftedvicious,
-					Vicious = tracked.vicious,
-				}
-
-				connections:Add(
-					"monsters",
-					workspace.Monsters.ChildAdded:Connect(function(child)
-						local name = child.Name
-						local bossKey = bossMobKeys[name]
-
-						if not bossKey then
-							if name ~= "Mondo Chick (Lvl 8)" then
-								for k, mobTable in pairs(mobTrackers) do
-									if not string.find(name, k, 1, true) then
-										continue
-									end
-									mobTable[child] = true
-									return
-								end
-
-								tracked.mobs[child] = true
-							else
-								tracked.mondo = child
-							end
-						else
-							tracked[bossKey][child] = true
-						end
-					end)
-				)
-
-				connections:Add(
-					"monsters2",
-					workspace.Monsters.ChildRemoved:Connect(function(child)
-						local name = child.Name
-						local bossKey = bossMobKeys[name]
-
-						if not bossKey then
-							if name ~= "Mondo Chick (Lvl 8)" then
-								for k, mobTable in pairs(mobTrackers) do
-									if not string.find(name, k, 1, true) then
-										continue
-									end
-									mobTable[child] = nil
-									return
-								end
-
-								tracked.mobs[child] = nil
-							else
-								tracked.mondo = nil
-							end
-						else
-							tracked[bossKey][child] = nil
-						end
-					end)
-				)
-
-				for _, child in ipairs(workspace.Monsters:GetChildren()) do
-					local name = child.Name
-					local bossKey = bossMobKeys[name]
-
-					if not bossKey then
-						if name ~= "Mondo Chick (Lvl 8)" then
-							local matched = nil
-
-							for k, mobTable in pairs(mobTrackers) do
-								UIPadding2 = k
-
-								if string.find(name, UIPadding2, 1, true) then
-									mobTable[child] = true
-									matched = true
-									break
-								end
-							end
-
-							if not matched then
-								tracked.mobs[child] = true
-							end
-						else
-							tracked.mondo = child
-						end
-					else
-						tracked[bossKey][child] = true
-					end
-				end
-			end
+			__ratlas_require(37)({
+				tracked = live.tracked,
+				connections = connections,
+			})
 
 			connections:Add(
 				"disconnect",
@@ -69969,182 +72765,26 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				end)
 			)
 
-			connections:Add(
-				"particles",
-				workspace.Particles.ChildAdded:Connect(function(n)
-					local L = n.Name
+			__ratlas_require(38)({
+				cfg = live.cfg,
+				state = live.state,
+				tracked = live.tracked,
+				connections = connections,
+				RunService = RunService,
+				ReplicatedStorage = ReplicatedStorage,
+			})
 
-					if L == "WarningDisk" then
-						if
-							cfg.autofarm.farmmeteorshowers
-							and RunService.Heartbeat:Wait()
-							and n.BrickColor.Name == "Royal purple"
-						then
-							tracked.meteors[n] = true
-						end
-
-						if n.Size.X < 10 and cfg.autofarm.farmshowers then
-							tracked.showers[n] = os.time()
-						elseif n.Size.X > 38 then
-							tracked.crabcoconuts[n] = os.time()
-
-							if state.coconuts then
-								state.coconuts += 1
-							end
-						elseif
-							n.Size.X > 20
-							and n.Size.X < 40
-							and (cfg.autofarm.farmcoconuts or cfg.autofarm.farmcombococonuts or cfg.convert.coconut)
-						then
-							if n:FindFirstChild("GuiAttach") then
-								tracked.combococonuts[n] = true
-							else
-								tracked.coconuts[n] = os.time()
-								local P
-
-								P = n.ChildAdded:Connect(function(l)
-									if l.Name == "GuiAttach" then
-										tracked.coconuts[n] = nil
-										tracked.combococonuts[n] = true
-										P:Disconnect()
-									end
-								end)
-
-								task.wait(0.25)
-
-								if P then
-									P:Disconnect()
-								end
-							end
-						elseif n.Size.X == 10 and cfg.combat.killvicious then
-							tracked.avoid[n] = 8
-						end
-					elseif L == "AreaRing" and cfg.autofarm.farmmarks then
-						tracked.marks[n] = true
-					elseif
-						L == "Bubble"
-						and not state.bubbleHook
-						and (
-							cfg.autofarm.farmbubbles
-							or cfg.autofarm.autopopstar
-							or cfg.face.bubbles
-							or cfg.face.gbubbles
-						)
-					then
-						tracked.bubbles[n] = true
-					elseif
-						L == "Crosshair"
-						and not state.precise
-						and (cfg.autofarm.farmprecise or cfg.autofarm.farmprecisemark or cfg.convert.standInPrecise)
-					then
-						tracked.precise[n] = true
-					elseif L == "DustBunnyInstance" and cfg.autofarm.farmfuzzbombs then
-						tracked.fuzzbombs[n] = true
-					elseif L == "Guiding Star" and cfg.autofarm.autoguidingstar then
-						tracked.guiding[n] = true
-					elseif L == "Grenade" and (cfg.combat.killcommando or cfg.combat.commandohelp) then
-						tracked.grenades[n] = true
-					elseif L == "Triangle" and cfg.autofarm.farmtriangulate then
-						tracked.triangulate[n] = true
-					elseif L == "StickBugTotem" and cfg.stickbug.destroytotems then
-						tracked.totems[n] = true
-					elseif (L == "Gust" or L == "TornadoInstance") and cfg.combat.killwindy then
-						tracked.avoid[n] = 22
-					elseif
-						L == "PetalPart"
-						and (cfg.autofarm.farmblooms or cfg.autofarm.farmpetals or cfg.autoquest.blooms)
-					then
-						tracked.petals[n] = true
-					end
-				end)
-			)
-
-			connections:Add(
-				"particles2",
-				workspace.Particles.ChildRemoved:Connect(function(n)
-					local H = n.Name
-
-					if H == "WarningDisk" then
-						if n.BrickColor.Name == "Royal purple" then
-							tracked.meteors[n] = nil
-						end
-
-						if n.Size.X < 10 then
-							tracked.showers[n] = nil
-						elseif n.Size.X > 38 then
-							tracked.crabcoconuts[n] = nil
-						elseif n.Size.X > 20 and n.Size.X < 40 then
-							tracked.combococonuts[n] = nil
-							tracked.coconuts[n] = nil
-						elseif n.Size.X == 10 then
-							task.wait(2)
-
-							if tracked then
-								tracked.avoid[n] = nil
-							end
-						end
-					elseif H == "AreaRing" then
-						tracked.marks[n] = nil
-					elseif H == "Bubble" then
-						tracked.bubbles[n] = nil
-					elseif H == "Crosshair" and not state.precise then
-						tracked.precise[n] = nil
-					elseif H == "DustBunnyInstance" then
-						tracked.fuzzbombs[n] = nil
-					elseif H == "Guiding Star" then
-						tracked.guiding[n] = nil
-					elseif H == "Grenade" then
-						tracked.grenades[n] = nil
-					elseif H == "Triangle" then
-						tracked.triangulate[n] = nil
-					elseif H == "StickBugTotem" then
-						tracked.totems[n] = nil
-					elseif H == "Gust" or H == "TornadoInstance" then
-						tracked.avoid[n] = nil
-					elseif H == "PetalPart" then
-						tracked.petals[n] = nil
-					end
-				end)
-			)
-
-			connections:Add(
-				"petalCollected",
-				ReplicatedStorage.Events.PetalCollected.OnClientEvent:Connect(function(id)
-					if id == nil then
-						return
-					end
-
-					for petal in pairs(tracked.petals) do
-						if petal.Name == true and petal.ID == id then
-							tracked.petals[petal] = nil
-						end
-					end
-				end)
-			)
-
-			watchBalloons, watchClouds, watchDupedTokens, watchStations = __ratlas_require(31)({
-				cfg = function()
-					return cfg
-				end,
-				tracked = function()
-					return tracked
-				end,
+			watchBalloons, watchClouds, watchDupedTokens, watchStations = __ratlas_require(39)({
+				cfg = live.cfg,
+				tracked = live.tracked,
 				connections = connections,
 			})
 
-			watchAlerts = __ratlas_require(32)({
-				cache = function()
-					return cache
-				end,
-				cfg = function()
-					return cfg
-				end,
-				state = function()
-					return state
-				end,
-				tracked = function()
-					return tracked
-				end,
+			watchAlerts = __ratlas_require(40)({
+				cache = live.cache,
+				cfg = live.cfg,
+				state = live.state,
+				tracked = live.tracked,
 				RunService = RunService,
 				availableFields = availableFields,
 				connections = connections,
@@ -70182,33 +72822,21 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				end
 			end
 
-			watchFlowers, watchBlooms = __ratlas_require(33)({
-				cfg = function()
-					return cfg
-				end,
-				tracked = function()
-					return tracked
-				end,
+			watchFlowers, watchBlooms = __ratlas_require(41)({
+				cfg = live.cfg,
+				tracked = live.tracked,
 				connections = connections,
 			})
 
-			watchNpcBees, watchRbcMobs = __ratlas_require(34)({
-				cfg = function()
-					return cfg
-				end,
-				tracked = function()
-					return tracked
-				end,
+			watchNpcBees, watchRbcMobs = __ratlas_require(42)({
+				cfg = live.cfg,
+				tracked = live.tracked,
 				connections = connections,
 			})
 
-			findMeteor = __ratlas_require(35)({
-				tracked = function()
-					return tracked
-				end,
-				currentField = function()
-					return currentField
-				end,
+			findMeteor = __ratlas_require(43)({
+				tracked = live.tracked,
+				currentField = live.currentField,
 				availableFields = function()
 					return availableFields
 				end,
@@ -70234,7 +72862,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 			end
 		end
 
-		__ratlas_require(36)(input, function()
+		__ratlas_require(44)(input, function()
 			return secureCall
 		end, function()
 			return gameApi
@@ -70244,7 +72872,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 			return cfg
 		end, localPlayer, ScreenGui, RunService, UserInputService, waitForLanding, getHumanoid, gameGui)
 
-		__ratlas_require(37)(inventory, function()
+		__ratlas_require(45)(inventory, function()
 			return gameApi
 		end, function()
 			return secureCall
@@ -70261,13 +72889,13 @@ local function runRatlas(selectedConfigName, selectedConfig)
 
 		local mobCooldown
 
-		mobCooldown = __ratlas_require(38)(getTimer, setTimer, function()
+		mobCooldown = __ratlas_require(46)(getTimer, setTimer, function()
 			return gameApi
 		end, function()
 			return secureCall
 		end)
 
-		local planterTimeLeft = __ratlas_require(39)(function()
+		local planterTimeLeft = __ratlas_require(47)(function()
 			return cfg
 		end, planterInfo, isPlanterItemConflict)
 
@@ -70277,13 +72905,13 @@ local function runRatlas(selectedConfigName, selectedConfig)
 		local jumpLinks = nil
 		local handlers = {}
 
-		local findPath = __ratlas_require(40)(function()
+		local findPath = __ratlas_require(48)(function()
 			return pathNodes
 		end, function()
 			return pathLinks
 		end)
 
-		local walkTo = __ratlas_require(41)(getHumanoid, distanceTo, connections, RunService)
+		local walkTo = __ratlas_require(49)(getHumanoid, distanceTo, connections, RunService)
 
 		local useToyAt
 
@@ -70307,7 +72935,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 			end
 		end
 
-		local setCannonPaths, setJumpPaths = __ratlas_require(42)(function()
+		local setCannonPaths, setJumpPaths = __ratlas_require(50)(function()
 			return state
 		end, function()
 			return pathLinks
@@ -70321,1074 +72949,90 @@ local function runRatlas(selectedConfigName, selectedConfig)
 		local closePopups, claimHive, autoGiftedBasic, autoMutations, autoRoyalJelly, reportStatus, useToyTimed, farmState, nextMoveTime, tokenPriority
 		local patterns, pickTarget, collectObject, collectTarget, farmStep, walkPattern, farmFor, setFacing, equipAccessory, equipCollector
 		local getAggroMobs, findPlanter, planterRewards, useItems, doAntChallenge, windShrine, useBlender, useDispensers, bagPercent, shouldConvert
-		local convertHoney, nightMemoryMatch
+		local convertHoney, farmFireflies
+		live.buffs = function()
+			return buffs
+		end
 
 		do
-			local function travelTo(to, stepLabel)
-				if getHumanoid().Health == 0 then
-					error("return", 0)
-				end
-
-				waitForLanding()
-				state.break1 = nil
-				local cannon = cfg.vars.cannon
-				local path, reason = findPath(getRootPart().Position, to, cannon)
-
-				if reason == "gift_goal" or reason == "gift_start" then
-					logger.warn("Path blocked by a gift", stepLabel and "(" .. stepLabel .. ")" or nil)
-					task.wait(1)
-					return
-				end
-
-				if not path and distanceTo(localPlayer.SpawnPos.Value.Position, true) > 9 then
-					logger.warn("No path found", stepLabel and "(" .. stepLabel .. ")" or nil)
-					getHumanoid().Health = 0
-					localPlayer.CharacterAdded:Wait()
-					task.wait(1)
-					error("return", 0)
-				elseif not path then
-					logger.warn("No path found", stepLabel and "(" .. stepLabel .. ")" or nil)
-					task.wait(1)
-					error("return", 0)
-				end
-
-				for _, waypoint in ipairs(path) do
-					if not (not state.break1 and getHumanoid().Health ~= 0) then
-						break
-					end
-
-					if not (waypoint.Label == "" or waypoint.Label == "Jump" or waypoint.Label == "Jump1") then
-						handlers[waypoint.Label](waypoint.Position)
-						continue
-					end
-					local position2 = getRootPart().Position
-					local stuckTime = 0
-
-					if not (waypoint.Label ~= "Jump1" or not (getHumanoid().WalkSpeed > 55)) then
-						task.wait(0.1)
-					end
-
-					if waypoint.Label == "Jump" or waypoint.Label == "Jump1" then
-						local now = os.clock()
-
-						while distanceTo(waypoint.Position, true) > 4 do
-							if getHumanoid().Jump then
-								if os.clock() - now < 4 then
-									RunService.Heartbeat:Wait()
-									continue
-								end
-								break
-							elseif getHumanoid():GetState() == Enum.HumanoidStateType.Freefall then
-								if os.clock() - now < 4 then
-									RunService.Heartbeat:Wait()
-									continue
-								end
-								break
-							elseif getHumanoid():GetState() == Enum.HumanoidStateType.Landed then
-								if os.clock() - now < 4 then
-									RunService.Heartbeat:Wait()
-									continue
-								end
-								break
-							elseif localPlayer.Character:FindFirstChild("Glider") then
-								if os.clock() - now < 4 then
-									RunService.Heartbeat:Wait()
-									continue
-								end
-							end
-
-							break
-						end
-
-						if
-							distanceTo(waypoint.Position, true) > 4
-							or math.abs(position2.Y - waypoint.Position.Y) > 2
-						then
-							disableJumpRequests()
-						end
-					end
-
-					getHumanoid():MoveTo(waypoint.Position)
-
-					while distanceTo(waypoint.Position, true) > 4 do
-						if not RunService.Heartbeat:Wait() then
-							break
-						end
-
-						if not (distanceTo(position2) < 0.1) then
-							stuckTime = 0
-						else
-							stuckTime += RunService.Heartbeat:Wait()
-							if stuckTime > 0.1 then
-								stopMovement()
-								return
-							end
-						end
-
-						position2 = getRootPart().Position
-					end
-				end
-			end
-
-			goTo = function(target, label)
-				if distanceTo(target) > 10 then
-					state.stopface = true
-
-					if UserInputService.MouseIcon == "rbxasset://textures/MouseLockedCursor.png" then
-						input.prepareInput()
-						input.pressKey(Enum.KeyCode.LeftShift)
-					end
-
-					travelTo(target, label)
-
-					if distanceTo(target) > 10 then
-						error("return", 0)
-					else
-						state.stopface = nil
-					end
-				end
-			end
-
-			goToField = function()
-				if getFieldAt(getRootPart().Position) ~= currentField then
-					state.stopface = true
-
-					if UserInputService.MouseIcon == "rbxasset://textures/MouseLockedCursor.png" then
-						input.prepareInput()
-						input.pressKey(Enum.KeyCode.LeftShift)
-					end
-
-					travelTo(
-						position + Vector3.new(0, 0, currentFieldName == "Coconut Field" and -10 or 0),
-						currentFieldName
-					)
-
-					if getFieldAt(getRootPart().Position) ~= currentField then
-						local field = getFieldAt(getRootPart().Position)
-						logger.warn("Failed to move to", currentFieldName)
-						logger.warn("Player field", field and field.Name or "nil")
-						error("return", 0)
-					else
-						state.stopface = nil
-					end
-				end
-			end
-
-			handlers["Pineapple Patch"] = function(waypoint)
-				useToyAt("Red Cannon", "Fire the Red Cannon")
-				task.wait(1.85)
-				input.pressKey(Enum.KeyCode.Space)
-				input.pressKey(Enum.KeyCode.Space)
-				getHumanoid():MoveTo(waypoint + Vector3.new(0, 0, 20))
-				task.wait(3)
-				input.pressKey(Enum.KeyCode.Space)
-				getHumanoid():MoveTo(getRootPart().Position)
-				waitForLanding()
-			end
-
-			handlers["Stump Field"] = function(waypoint)
-				useToyAt("Red Cannon", "Fire the Red Cannon")
-				task.wait(1.85)
-				input.pressKey(Enum.KeyCode.Space)
-				input.pressKey(Enum.KeyCode.Space)
-				getHumanoid():MoveTo(waypoint)
-				task.wait(5.4)
-				input.pressKey(Enum.KeyCode.Space)
-				getHumanoid():MoveTo(getRootPart().Position)
-				waitForLanding()
-			end
-
-			handlers["Treat Dispenser"] = function(waypoint)
-				useToyAt("Red Cannon", "Fire the Red Cannon")
-				task.wait(1.6)
-				input.pressKey(Enum.KeyCode.Space)
-				input.pressKey(Enum.KeyCode.Space)
-				getHumanoid():MoveTo(waypoint)
-				task.wait(2.3)
-				input.pressKey(Enum.KeyCode.Space)
-				getHumanoid():MoveTo(getRootPart().Position)
-				waitForLanding()
-			end
-
-			handlers["Badge Guild"] = function(waypoint)
-				useToyAt("Red Cannon", "Fire the Red Cannon")
-				task.wait(0.95)
-				input.pressKey(Enum.KeyCode.Space)
-				input.pressKey(Enum.KeyCode.Space)
-				getHumanoid():MoveTo(waypoint)
-				task.wait(4.7)
-				input.pressKey(Enum.KeyCode.Space)
-				getHumanoid():MoveTo(getRootPart().Position)
-				waitForLanding()
-			end
-
-			handlers["Cactus Field"] = function(waypoint)
-				useToyAt("Red Cannon", "Fire the Red Cannon")
-				task.wait(0.95)
-				input.pressKey(Enum.KeyCode.Space)
-				input.pressKey(Enum.KeyCode.Space)
-				getHumanoid():MoveTo(waypoint)
-				task.wait(2.7)
-				input.pressKey(Enum.KeyCode.Space)
-				getHumanoid():MoveTo(getRootPart().Position)
-				waitForLanding()
-			end
-
-			handlers["Honey Bee"] = function(waypoint)
-				useToyAt("Red Cannon", "Fire the Red Cannon")
-				task.wait(1.15)
-				input.pressKey(Enum.KeyCode.Space)
-				input.pressKey(Enum.KeyCode.Space)
-				getHumanoid():MoveTo(waypoint)
-				task.wait(6)
-				input.pressKey(Enum.KeyCode.Space)
-				getHumanoid():MoveTo(getRootPart().Position)
-				waitForLanding()
-			end
-
-			handlers["Mythic Meteor Shower"] = function(waypoint)
-				useToyAt("Red Cannon", "Fire the Red Cannon")
-				task.wait(0.95)
-				input.pressKey(Enum.KeyCode.Space)
-				input.pressKey(Enum.KeyCode.Space)
-				getHumanoid():MoveTo(waypoint)
-				waitForLanding()
-			end
-
-			handlers["Pine Tree Forest"] = function(waypoint)
-				useToyAt("Red Cannon", "Fire the Red Cannon")
-				task.wait(0.925)
-				input.pressKey(Enum.KeyCode.Space)
-				input.pressKey(Enum.KeyCode.Space)
-				getHumanoid():MoveTo(waypoint)
-				task.wait(5)
-				input.pressKey(Enum.KeyCode.Space)
-				getHumanoid():MoveTo(getRootPart().Position)
-				waitForLanding()
-			end
-
-			handlers["Polar Bear"] = function(waypoint)
-				useToyAt("Red Cannon", "Fire the Red Cannon")
-				task.wait(1.2)
-				input.pressKey(Enum.KeyCode.Space)
-				input.pressKey(Enum.KeyCode.Space)
-				getHumanoid():MoveTo(waypoint)
-				task.wait(1.4)
-				input.pressKey(Enum.KeyCode.Space)
-				getHumanoid():MoveTo(getRootPart().Position)
-				waitForLanding()
-			end
-
-			handlers["Pumpkin Patch"] = function(waypoint)
-				useToyAt("Red Cannon", "Fire the Red Cannon")
-				task.wait(0.95)
-				input.pressKey(Enum.KeyCode.Space)
-				input.pressKey(Enum.KeyCode.Space)
-				getHumanoid():MoveTo(waypoint)
-				task.wait(3.5)
-				input.pressKey(Enum.KeyCode.Space)
-				getHumanoid():MoveTo(getRootPart().Position)
-				waitForLanding()
-			end
-
-			handlers["Rose Field"] = function(waypoint)
-				useToyAt("Red Cannon", "Fire the Red Cannon")
-				task.wait(0.55)
-				input.pressKey(Enum.KeyCode.Space)
-				input.pressKey(Enum.KeyCode.Space)
-				getHumanoid():MoveTo(waypoint)
-				task.wait(3)
-				input.pressKey(Enum.KeyCode.Space)
-				getHumanoid():MoveTo(getRootPart().Position)
-				waitForLanding()
-			end
-
-			handlers.DiamondGlider = function(waypoint)
-				task.wait(0.3)
-				input.prepareInput()
-				input.pressKey(Enum.KeyCode.Space, true)
-				task.wait(0.3)
-				input.prepareInput()
-				input.pressKey(Enum.KeyCode.Space)
-				getHumanoid():MoveTo(waypoint)
-				task.wait(2.8)
-				input.prepareInput()
-				input.pressKey(Enum.KeyCode.Space)
-				getHumanoid():MoveTo(getRootPart().Position)
-				waitForLanding()
-			end
-
-			handlers.Diamond1 = function()
-				input.prepareInput()
-				input.pressKey(Enum.KeyCode.LeftShift)
-				local currentCamera = workspace.CurrentCamera
-				currentCamera.CFrame =
-					CFrame.fromMatrix(currentCamera.CFrame.Position, Vector3.new(1, 0, 0), Vector3.new(0, 1, -0.5))
-				task.wait(0.2)
-				input.prepareInput()
-				input.pressKey(Enum.KeyCode.LeftShift)
-				task.wait(0.2)
-				input.prepareInput()
-				input.pressKey(Enum.KeyCode.Space, true)
-				task.wait(0.45)
-				input.prepareInput()
-				input.pressKey(Enum.KeyCode.Space)
-				task.wait(0.4)
-				input.prepareInput()
-				input.pressKey(Enum.KeyCode.Space)
-				waitForLanding()
-			end
-
-			handlers.Diamond2 = function()
-				input.prepareInput()
-				input.pressKey(Enum.KeyCode.LeftShift)
-				local currentCamera = workspace.CurrentCamera
-				currentCamera.CFrame =
-					CFrame.fromMatrix(currentCamera.CFrame.Position, Vector3.new(1, 0, 0), Vector3.new(0, 1, -0.5))
-				task.wait(0.2)
-				input.prepareInput()
-				input.pressKey(Enum.KeyCode.LeftShift)
-				task.wait(0.2)
-				input.prepareInput()
-				input.pressKey(Enum.KeyCode.Space, true)
-				task.wait(0.4)
-				input.prepareInput()
-				input.pressKey(Enum.KeyCode.Space)
-				task.wait(0.5)
-				input.prepareInput()
-				input.pressKey(Enum.KeyCode.Space)
-				waitForLanding()
-			end
-
-			handlers.Diamond3 = function()
-				input.prepareInput()
-				input.pressKey(Enum.KeyCode.LeftShift)
-				local currentCamera = workspace.CurrentCamera
-				currentCamera.CFrame =
-					CFrame.fromMatrix(currentCamera.CFrame.Position, Vector3.new(1, 0, 0), Vector3.new(0, 1, -0.5))
-				task.wait(0.2)
-				input.prepareInput()
-				input.pressKey(Enum.KeyCode.LeftShift)
-				task.wait(0.2)
-				input.prepareInput()
-				input.pressKey(Enum.KeyCode.Space, true)
-				task.wait(0.4)
-				input.prepareInput()
-				input.pressKey(Enum.KeyCode.Space)
-				task.wait(0.4)
-				input.prepareInput()
-				input.pressKey(Enum.KeyCode.Space)
-				waitForLanding()
-			end
-
-			handlers.Diamond4 = function()
-				walkTo(Vector3.new(-340, 132, -378), true, 5)
-				input.prepareInput()
-				input.pressKey(Enum.KeyCode.LeftShift)
-				local currentCamera = workspace.CurrentCamera
-				currentCamera.CFrame =
-					CFrame.fromMatrix(currentCamera.CFrame.Position, Vector3.new(1, 0, 0), Vector3.new(0, -1, -0.5))
-				task.wait(0.2)
-				input.prepareInput()
-				input.pressKey(Enum.KeyCode.LeftShift)
-				task.wait(0.2)
-				input.prepareInput()
-				input.pressKey(Enum.KeyCode.Space, true)
-				task.wait(0.4)
-				input.prepareInput()
-				input.pressKey(Enum.KeyCode.Space)
-				task.wait(0.4)
-				input.prepareInput()
-				input.pressKey(Enum.KeyCode.Space)
-				waitForLanding()
-			end
-
-			handlers.Diamond5 = function()
-				input.prepareInput()
-				input.pressKey(Enum.KeyCode.LeftShift)
-				local currentCamera = workspace.CurrentCamera
-				currentCamera.CFrame =
-					CFrame.fromMatrix(currentCamera.CFrame.Position, Vector3.new(1, 0, 0), Vector3.new(0, -1, -0.5))
-				task.wait(0.2)
-				input.prepareInput()
-				input.pressKey(Enum.KeyCode.LeftShift)
-				task.wait(0.2)
-				input.prepareInput()
-				input.pressKey(Enum.KeyCode.Space, true)
-				task.wait(0.4)
-				input.prepareInput()
-				input.pressKey(Enum.KeyCode.Space)
-				task.wait(0.5)
-				input.prepareInput()
-				input.pressKey(Enum.KeyCode.Space)
-				waitForLanding()
-			end
-
-			handlers.Diamond6 = function()
-				input.prepareInput()
-				input.pressKey(Enum.KeyCode.LeftShift)
-				local currentCamera = workspace.CurrentCamera
-				currentCamera.CFrame =
-					CFrame.fromMatrix(currentCamera.CFrame.Position, Vector3.new(1, 0, 0), Vector3.new(0, -1, -0.5))
-				task.wait(0.2)
-				input.prepareInput()
-				input.pressKey(Enum.KeyCode.LeftShift)
-				task.wait(0.2)
-				input.prepareInput()
-				input.pressKey(Enum.KeyCode.Space, true)
-				task.wait(0.45)
-				input.prepareInput()
-				input.pressKey(Enum.KeyCode.Space)
-				task.wait(0.4)
-				input.prepareInput()
-				input.pressKey(Enum.KeyCode.Space)
-				waitForLanding()
-			end
-
-			handlers.Drop = function()
-				task.wait(0.5)
-				waitForLanding()
-			end
-
-			handlers.Wait = function(waypoint)
-				task.wait(0.2)
-				getHumanoid():MoveTo(waypoint)
-				task.wait(0.2)
-				getHumanoid():MoveTo(waypoint + Vector3.new(0, 0, 2))
-				task.wait(0.2)
-			end
-
-			handlers["Glue Dispenser"] = function(target)
-				if distanceTo(target) > 500 then
-					goTo(
-						workspace.Toys["Gummy Bee Claimer"].Platform.Position + Vector3.new(-2, 0, 8),
-						"Gummy Bee Claimer"
-					)
-
-					if cfg.vars.movement == "Tween" then
-						task.wait(0.2)
-					end
-
-					waitForLanding()
-					disableJumpRequests()
-					task.wait(1)
-					inventory:Use("Gumdrops")
-					local now = os.clock()
-
-					while distanceTo(target) > 500 and os.clock() - now < 4 do
-						RunService.Heartbeat:Wait()
-					end
-
-					if distanceTo(target) > 500 then
-						error("return", 0)
-					end
-				end
-
-				walkTo(target, true, 10)
-			end
-
-			handlers.MultiJump = function(target)
-				local now = os.clock()
-
-				while distanceTo(target, true) > 8 do
-					if not RunService.Heartbeat:Wait() then
-						break
-					end
-
-					if os.clock() - now > 2 or getHumanoid().Health == 0 then
-						error("return", 0)
-					else
-						getHumanoid():MoveTo(target)
-						local y = target.Y
-
-						if math.abs(getRootPart().Position.Y - y) > 2 then
-							disableJumpRequests()
-						end
-					end
-				end
-			end
-
-			handlers.CoconutJump = function(target)
-				local now = os.clock()
-
-				while true do
-					local heartbeat
-
-					if distanceTo(target, true) > 4 then
-						heartbeat = RunService.Heartbeat
-
-						if heartbeat:Wait() then
-							if os.clock() - now > 2 or getHumanoid().Health == 0 then
-								error("return", 0)
-							else
-								getHumanoid():MoveTo(target)
-								disableJumpRequests()
-							end
-
-							continue
-						end
-
-						break
-					end
-
-					local y = target.Y
-
-					if math.abs(getRootPart().Position.Y - y) > 2 then
-						heartbeat = RunService.Heartbeat
-
-						if heartbeat:Wait() then
-							if os.clock() - now > 2 or getHumanoid().Health == 0 then
-								error("return", 0)
-							else
-								getHumanoid():MoveTo(target)
-								disableJumpRequests()
-							end
-
-							continue
-						end
-					end
-
-					break
-				end
-			end
-
-			handlers.KingBeetle = function()
-				if not workspace.Decorations.Misc:FindFirstChild("Blue Flower 5") then
-					walkTo(Vector3.new(219, 2, 125), true, 0)
-					task.wait(0.35)
-					disableJumpRequests()
-					walkTo(Vector3.new(219, 2, 150), true)
-				else
-					walkTo(Vector3.new(227, 2, 120), true, 0)
-					task.wait(0.35)
-					disableJumpRequests()
-					walkTo(Vector3.new(219, 18, 132), true)
-					walkTo(Vector3.new(219, 2, 150), true)
-				end
-			end
-
-			handlers.Night = function(waypoint)
-				task.wait(0.25)
-				disableJumpRequests()
-				getHumanoid():MoveTo(waypoint)
-				task.wait(1)
-			end
-
-			handlers.BluePortal = function()
-				useToyAt("Blue Portal", "Enter the Portal")
-			end
-
-			handlers.RedPortal = function()
-				useToyAt("Red Portal", "Enter the Portal")
-			end
-
-			handlers.BlueCannon = function()
-				useToyAt("Blue Cannon", "Fire the Blue Cannon")
-			end
-
-			handlers.YellowCannon = function()
-				useToyAt("Yellow Cannon", "Fire the Yellow Cannon")
-			end
-
-			handlers.Slingshot = function()
-				useToyAt("Slingshot", "Use the Slingshot")
-			end
-
-			cannonLinks = __ratlas_require(43)()
-
-			pathLinks = __ratlas_require(44)()
-
-			jumpLinks = __ratlas_require(45)()
-
-			removelinks = __ratlas_require(46)()
-
-			pathNodes = __ratlas_require(47)()
-
-			handlers["20BeeGate"] = function(waypoint)
-				useToyAt("Red Cannon", "Fire the Red Cannon")
-				task.wait(0.6)
-				input.pressKey(Enum.KeyCode.Space)
-				input.pressKey(Enum.KeyCode.Space)
-				getHumanoid():MoveTo(waypoint)
-				task.wait(5)
-				input.pressKey(Enum.KeyCode.Space)
-				getHumanoid():MoveTo(getRootPart().Position)
-				waitForLanding()
-			end
-
-			handlers["Bamboo Field"] = function(waypoint)
-				useToyAt("Red Cannon", "Fire the Red Cannon")
-				task.wait(1.25)
-				input.pressKey(Enum.KeyCode.Space)
-				input.pressKey(Enum.KeyCode.Space)
-				getHumanoid():MoveTo(waypoint)
-				task.wait(2)
-				input.pressKey(Enum.KeyCode.Space)
-				getHumanoid():MoveTo(getRootPart().Position)
-				waitForLanding()
-			end
-
-			handlers["Blue Flower Field"] = function(waypoint)
-				useToyAt("Red Cannon", "Fire the Red Cannon")
-				task.wait(0.7)
-				input.pressKey(Enum.KeyCode.Space)
-				input.pressKey(Enum.KeyCode.Space)
-				getHumanoid():MoveTo(waypoint)
-				task.wait(3.3)
-				input.pressKey(Enum.KeyCode.Space)
-				getHumanoid():MoveTo(getRootPart().Position)
-				waitForLanding()
-			end
-
-			handlers["Blue HQ"] = function(waypoint)
-				useToyAt("Red Cannon", "Fire the Red Cannon")
-				task.wait(0.7)
-				input.pressKey(Enum.KeyCode.Space)
-				input.pressKey(Enum.KeyCode.Space)
-				getHumanoid():MoveTo(waypoint)
-				task.wait(4.4)
-				input.pressKey(Enum.KeyCode.Space)
-				getHumanoid():MoveTo(getRootPart().Position)
-				waitForLanding()
-			end
-
-			handlers["Brown Bear"] = function(waypoint)
-				useToyAt("Red Cannon", "Fire the Red Cannon")
-				task.wait(1.4)
-				input.pressKey(Enum.KeyCode.Space)
-				input.pressKey(Enum.KeyCode.Space)
-				getHumanoid():MoveTo(waypoint)
-				task.wait(6)
-				input.pressKey(Enum.KeyCode.Space)
-				getHumanoid():MoveTo(getRootPart().Position)
-				waitForLanding()
-			end
-
-			handlers["Clover Field"] = function(waypoint)
-				useToyAt("Red Cannon", "Fire the Red Cannon")
-				task.wait(0.5)
-				input.pressKey(Enum.KeyCode.Space)
-				input.pressKey(Enum.KeyCode.Space)
-				getHumanoid():MoveTo(waypoint)
-				task.wait(4)
-				input.pressKey(Enum.KeyCode.Space)
-				getHumanoid():MoveTo(getRootPart().Position)
-				waitForLanding()
-			end
-
-			handlers["Mountain Top Field"] = function()
-				useToyAt("Red Cannon", "Fire the Red Cannon")
-				task.wait(2.25)
-			end
-
-			handlers["Spider Field"] = function(waypoint)
-				useToyAt("Red Cannon", "Fire the Red Cannon")
-				task.wait(0.9)
-				input.pressKey(Enum.KeyCode.Space)
-				input.pressKey(Enum.KeyCode.Space)
-				getHumanoid():MoveTo(waypoint)
-				task.wait(0.3)
-				input.pressKey(Enum.KeyCode.Space)
-				getHumanoid():MoveTo(getRootPart().Position)
-				waitForLanding()
-			end
-
-			handlers["Star Hall"] = function(waypoint)
-				useToyAt("Red Cannon", "Fire the Red Cannon")
-				task.wait(0.75)
-				input.pressKey(Enum.KeyCode.Space)
-				input.pressKey(Enum.KeyCode.Space)
-				getHumanoid():MoveTo(waypoint)
-				task.wait(4.15)
-				input.pressKey(Enum.KeyCode.Space)
-				getHumanoid():MoveTo(getRootPart().Position)
-				waitForLanding()
-			end
-
-			handlers["Strawberry Field"] = function(waypoint)
-				useToyAt("Red Cannon", "Fire the Red Cannon")
-				task.wait(0.7)
-				input.pressKey(Enum.KeyCode.Space)
-				input.pressKey(Enum.KeyCode.Space)
-				getHumanoid():MoveTo(waypoint)
-				task.wait(1.8)
-				input.pressKey(Enum.KeyCode.Space)
-				getHumanoid():MoveTo(getRootPart().Position)
-				waitForLanding()
-			end
-
-			buffs = {}
-
-			do
-				local fieldByImage = {
-					["rbxassetid://2908769047"] = "Dandelion Field",
-					["rbxassetid://2908769405"] = "Sunflower Field",
-					["rbxassetid://2908769124"] = "Mushroom Field",
-					["rbxassetid://2908768973"] = "Clover Field",
-					["rbxassetid://2908768899"] = "Blue Flower Field",
-					["rbxassetid://2908768829"] = "Bamboo Field",
-					["rbxassetid://2908769301"] = "Spider Field",
-					["rbxassetid://2908769330"] = "Strawberry Field",
-					["rbxassetid://2908769153"] = "Pineapple Patch",
-					["rbxassetid://2908769372"] = "Stump Field",
-					["rbxassetid://2908768937"] = "Cactus Field",
-					["rbxassetid://2908769220"] = "Pumpkin Patch",
-					["rbxassetid://2908769190"] = "Pine Tree Forest",
-					["rbxassetid://2908818982"] = "Rose Field",
-					["rbxassetid://2908769086"] = "Mountain Top Field",
-					["rbxassetid://2908769010"] = "Coconut Field",
-					["http://www.roblox.com/asset/?id=3835712489"] = "Pepper Patch",
-				}
-
-				local buffIcons = {}
-
-				for _, child in ipairs(localPlayer.PlayerGui.ScreenGui:GetChildren()) do
-					if child.Name == "TileGrid" then
-						table.insert(buffIcons, child)
-					end
-				end
-
-				table.sort(buffIcons, function(entryA, entryB)
-					return entryA.AbsolutePosition.Y < entryB.AbsolutePosition.Y
-				end)
-
-				state.boostsgrid = buffIcons[1]
-				state.passivesgrid = buffIcons[3] or buffIcons[2]
-				buffs.Materials = {}
-				buffs.Fields = {}
-				buffs.Nectar = {}
-				buffs.Graph = {}
-				buffs.Winds = {}
-
-				local buffKeys = {
-					["1442863423"] = "blueboost",
-					["1442859163"] = "redboost",
-					["65867881"] = "haste",
-					["1629649299"] = "focus",
-					["1442725244"] = "bombcombo",
-					["8083447646"] = "balloonaura",
-					["2000457501"] = "inspire",
-					["2499514197"] = "honeymark",
-					["2499540966"] = "pollenmark",
-					["6077288982"] = "festivemark",
-					["253828517"] = "melody",
-					["3080919019"] = "jbshare",
-					["5101691186"] = "guiding",
-					["247421299"] = "clock",
-					["7052520309"] = "tideblessing",
-					["4866023853"] = "mondo",
-					["8173559749"] = "precisemark",
-				}
-
-				local materialKeys = {
-					["3835877932"] = "TropicalDrink",
-					["2495936060"] = "BlueExtract",
-					["2495935291"] = "RedExtract",
-					["2314214749"] = "Stinger",
-					["2584584968"] = "Enzymes",
-					["2504978518"] = "Glue",
-					["2545746569"] = "Oil",
-				}
-
-				local nectarKeys = {
-					["8137322789"] = "Comforting",
-					["8137317537"] = "Motivating",
-					["8137320184"] = "Satisfying",
-					["8137318809"] = "Refreshing",
-					["8137321630"] = "Invigorating",
-				}
-
-				local ignoredBuffIds = {
-					"1472425802",
-					"1472580249",
-					"1472532912",
-					"1472491940",
-					"1837410537",
-					"2032949183",
-					"1489734171",
-				}
-
-				connections:Add(
-					"boosts",
-					state.boostsgrid.ChildAdded:Connect(function(child)
-						if child:FindFirstChild("BG") then
-							if child.BG:FindFirstChild("Icon") then
-								local image = child.BG.Icon.Image
-								local iconId = string.match(image, "%d+")
-								local buffKey = buffKeys[iconId]
-								local materialKey = materialKeys[iconId]
-								local nectarKey = nectarKeys[iconId]
-
-								if
-									not (iconId ~= "7052520309" or not string.find(child.BG.Text.Text, "%", 1, true))
-								then
-									buffs["Tidal Surge"] = true
-								elseif iconId == "5144723635" then
-									buffs.BubbleBloat = child.BG.Bar
-									buffs.Graph.bloat = child.BG.Text
-								elseif table.find(ignoredBuffIds, iconId) then
-									buffs.Bear = true
-									buffs.Graph.bear = child.BG.Text
-								elseif iconId == "5101328809" then
-									buffs["Pop Star Aura"] = true
-									buffs.Graph.popstar = child.BG.Text
-								elseif iconId == "5101329167" then
-									buffs["Scorching Star Aura"] = child.BG.Text
-									buffs.Graph.scorchingstar = child.BG.Text
-								elseif iconId == "5101329457" then
-									buffs["Gummy Star Aura"] = true
-									buffs.Graph.gummystar = child.BG.Text
-								elseif iconId == "1472256444" then
-									buffs.BabyLove = true
-									buffs.Graph.babylove = child.BG.Text
-								elseif iconId == "8172818074" then
-									buffs.Precision = { Text = child.BG.Text, Percent = child.BG.Bar }
-									buffs.Graph.precision = child.BG.Text
-								elseif iconId == "15460474729" then
-									buffs.PuffBlessing = { Text = child.BG.Text, Percent = child.BG.Bar }
-								elseif iconId == "6299503651" then
-									buffs.NymphBlessing = { Text = child.BG.Text, Percent = child.BG.Bar }
-								elseif iconId == "8083443467" then
-									buffs.Balloon = { Text = child.BG.Text, Percent = child.BG.Bar }
-									buffs.Graph.blessing = child.BG.Text
-								elseif iconId == "6077286858" then
-									buffs.ReindeerFetch = { Text = child.BG.Text, Percent = child.BG.Bar }
-									buffs.Graph.reindeerfetch = child.BG.Text
-								elseif iconId == "247422112" then
-									buffs.PolarBear = child.BG.Text
-								elseif iconId == "3809516302" or iconId == "3582501342" then
-									buffs.Cloud = child.BG.Bar
-								elseif
-									not (iconId ~= "4097473201" or not string.find(child.BG.Text.Text, ".", 1, true))
-								then
-									buffs.Flame = child.BG.Bar
-									buffs.Graph.flameheat = child.BG.Text
-								elseif iconId == "15943639398" then
-									buffs["Sticker Stacker"] = true
-								elseif iconId == "1838129169" then
-									buffs.UnlimitedGumdrops = true
-								elseif iconId == "2652424740" then
-									buffs.FestiveBlessing = true
-								elseif iconId == "2060626811" then
-									buffs.AntChallenge = true
-								elseif iconId == "6087969886" then
-									buffs.CoolBreeze = true
-								elseif buffKey then
-									buffs.Graph[buffKey] = child.BG.Text
-								elseif materialKey then
-									buffs.Materials[materialKey] = true
-								elseif nectarKey then
-									buffs.Nectar[nectarKey] = child.BG.Bar
-								elseif child.BG.Bar.BackgroundColor3 ~= Color3.fromRGB(255, 228, 81) then
-									if child.BG.Bar.BackgroundColor3 == Color3.fromRGB(231, 248, 255) then
-										local winds = buffs.Winds
-										local windField = fieldByImage[image]
-										local tonumber_ = tonumber
-										local amountText = string.gsub(child.BG.Text.Text, "x", "")
-										winds[windField] = tonumber_(amountText) or 1
-									end
-								else
-									buffs.Fields[fieldByImage[image]] = { Text = child.BG.Text, Percent = child.BG.Bar }
-								end
-							end
-						end
-					end)
-				)
-
-				connections:Add(
-					"boosts2",
-					state.boostsgrid.ChildRemoved:Connect(function(child)
-						if child:FindFirstChild("BG") then
-							if child.BG:FindFirstChild("Icon") then
-								local image = child.BG.Icon.Image
-								local iconId = string.match(image, "%d+")
-								local buffKey = buffKeys[iconId]
-								local materialKey = materialKeys[iconId]
-								local nectarKey = nectarKeys[iconId]
-
-								if
-									not (iconId ~= "7052520309" or not string.find(child.BG.Text.Text, "%", 1, true))
-								then
-									buffs["Tidal Surge"] = nil
-								elseif iconId == "5144723635" then
-									buffs.BubbleBloat = nil
-									buffs.Graph.bloat = nil
-								elseif table.find(ignoredBuffIds, iconId) then
-									buffs.Bear = nil
-									buffs.Graph.bear = nil
-								elseif iconId == "5101328809" then
-									buffs["Pop Star Aura"] = nil
-									buffs.Graph.popstar = nil
-								elseif iconId == "5101329167" then
-									buffs["Scorching Star Aura"] = nil
-									buffs.Graph.scorchingstar = nil
-								elseif iconId == "5101329457" then
-									buffs["Gummy Star Aura"] = nil
-									buffs.Graph.gummystar = nil
-								elseif iconId == "1472256444" then
-									buffs.BabyLove = nil
-									buffs.Graph.babylove = nil
-								elseif iconId == "8172818074" then
-									buffs.Precision = nil
-									buffs.Graph.precision = nil
-								elseif iconId == "15460474729" then
-									buffs.PuffBlessing = nil
-								elseif iconId == "6299503651" then
-									buffs.NymphBlessing = nil
-								elseif iconId == "8083443467" then
-									buffs.Balloon = nil
-									buffs.Graph.blessing = nil
-								elseif iconId == "6077286858" then
-									buffs.ReindeerFetch = nil
-									buffs.Graph.reindeerfetch = nil
-								elseif iconId == "247422112" then
-									buffs.PolarBear = nil
-								elseif iconId == "3809516302" or iconId == "3582501342" then
-									buffs.Cloud = nil
-								elseif
-									not (iconId ~= "4097473201" or not string.find(child.BG.Text.Text, ".", 1, true))
-								then
-									buffs.Flame = nil
-									buffs.Graph.flameheat = nil
-								elseif iconId == "15943639398" then
-									buffs["Sticker Stacker"] = nil
-								elseif iconId == "1838129169" then
-									buffs.UnlimitedGumdrops = nil
-								elseif iconId == "2652424740" then
-									buffs.FestiveBlessing = nil
-								elseif iconId == "2060626811" then
-									buffs.AntChallenge = nil
-								elseif iconId == "6087969886" then
-									buffs.CoolBreeze = nil
-								elseif buffKey then
-									buffs.Graph[buffKey] = nil
-								elseif materialKey then
-									buffs.Materials[materialKey] = nil
-								elseif nectarKey then
-									buffs.Nectar[nectarKey] = nil
-								elseif child.BG.Bar.BackgroundColor3 ~= Color3.fromRGB(255, 228, 81) then
-									if child.BG.Bar.BackgroundColor3 == Color3.fromRGB(231, 248, 255) then
-										buffs.Winds[fieldByImage[image]] = nil
-									end
-								else
-									buffs.Fields[fieldByImage[image]] = nil
-								end
-							end
-						end
-					end)
-				)
-
-				for _, child in ipairs(state.boostsgrid:GetChildren()) do
-					if child:FindFirstChild("BG") then
-						if child.BG:FindFirstChild("Icon") then
-							local image = child.BG.Icon.Image
-							local iconId = string.match(image, "%d+")
-							local buffKey = buffKeys[iconId]
-							local materialKey = materialKeys[iconId]
-							local nectarKey = nectarKeys[iconId]
-
-							if not (iconId ~= "7052520309" or not string.find(child.BG.Text.Text, "%", 1, true)) then
-								buffs["Tidal Surge"] = true
-							elseif iconId == "5144723635" then
-								buffs.BubbleBloat = child.BG.Bar
-								buffs.Graph.bloat = child.BG.Text
-							elseif table.find(ignoredBuffIds, iconId) then
-								buffs.Bear = true
-								buffs.Graph.bear = child.BG.Text
-							elseif iconId == "5101328809" then
-								buffs["Pop Star Aura"] = true
-								buffs.Graph.popstar = child.BG.Text
-							elseif iconId == "5101329167" then
-								buffs["Scorching Star Aura"] = child.BG.Text
-								buffs.Graph.scorchingstar = child.BG.Text
-							elseif iconId == "5101329457" then
-								buffs["Gummy Star Aura"] = true
-								buffs.Graph.gummystar = child.BG.Text
-							elseif iconId == "1472256444" then
-								buffs.BabyLove = true
-								buffs.Graph.babylove = child.BG.Text
-							elseif iconId == "8172818074" then
-								buffs.Precision = { Text = child.BG.Text, Percent = child.BG.Bar }
-								buffs.Graph.precision = child.BG.Text
-							elseif iconId == "15460474729" then
-								buffs.PuffBlessing = { Text = child.BG.Text, Percent = child.BG.Bar }
-							elseif iconId == "6299503651" then
-								buffs.NymphBlessing = { Text = child.BG.Text, Percent = child.BG.Bar }
-							elseif iconId == "8083443467" then
-								buffs.Balloon = { Text = child.BG.Text, Percent = child.BG.Bar }
-								buffs.Graph.blessing = child.BG.Text
-							elseif iconId == "6077286858" then
-								buffs.ReindeerFetch = { Text = child.BG.Text, Percent = child.BG.Bar }
-								buffs.Graph.reindeerfetch = child.BG.Text
-							elseif iconId == "247422112" then
-								buffs.PolarBear = child.BG.Text
-							elseif iconId == "3809516302" or iconId == "3582501342" then
-								buffs.Cloud = child.BG.Bar
-							elseif
-								not (iconId ~= "4097473201" or not string.find(child.BG.Text.Text, ".", 1, true))
-							then
-								buffs.Flame = child.BG.Bar
-								buffs.Graph.flameheat = child.BG.Text
-							elseif iconId == "15943639398" then
-								buffs["Sticker Stacker"] = true
-							elseif iconId == "1838129169" then
-								buffs.UnlimitedGumdrops = true
-							elseif iconId == "2652424740" then
-								buffs.FestiveBlessing = true
-							elseif iconId == "2060626811" then
-								buffs.AntChallenge = true
-							elseif iconId == "6087969886" then
-								buffs.CoolBreeze = true
-							elseif buffKey then
-								buffs.Graph[buffKey] = child.BG.Text
-							elseif materialKey then
-								buffs.Materials[materialKey] = true
-							elseif nectarKey then
-								buffs.Nectar[nectarKey] = child.BG.Bar
-							elseif child.BG.Bar.BackgroundColor3 ~= Color3.fromRGB(255, 228, 81) then
-								if child.BG.Bar.BackgroundColor3 == Color3.fromRGB(231, 248, 255) then
-									local imageField = fieldByImage[image]
-
-									if imageField then
-										local winds = buffs.Winds
-										local amountText = string.gsub(child.BG.Text.Text, "x", "")
-										winds[imageField] = tonumber(amountText) or 1
-									end
-								end
-							else
-								local imageField = fieldByImage[image]
-
-								if imageField then
-									buffs.Fields[imageField] = { Text = child.BG.Text, Percent = child.BG.Bar }
-								end
-							end
-						end
-					end
-				end
-			end
-
-			pickBoostedField = __ratlas_require(48)({
-				buffs = function()
-					return buffs
+			goTo, goToField = __ratlas_require(51)({
+				cfg = live.cfg,
+				currentField = live.currentField,
+				currentFieldName = function()
+					return currentFieldName
 				end,
-				cache = function()
-					return cache
+				handlers = function()
+					return handlers
 				end,
-				cfg = function()
-					return cfg
+				logger = live.logger,
+				position = function()
+					return position
 				end,
-				inventory = function()
-					return inventory
+				state = live.state,
+				RunService = RunService,
+				UserInputService = UserInputService,
+				disableJumpRequests = disableJumpRequests,
+				distanceTo = distanceTo,
+				findPath = findPath,
+				getFieldAt = getFieldAt,
+				getHumanoid = getHumanoid,
+				getRootPart = getRootPart,
+				input = input,
+				localPlayer = localPlayer,
+				stopMovement = stopMovement,
+				waitForLanding = waitForLanding,
+			})
+
+			local finishHandlers = __ratlas_require(52)({
+				cfg = live.cfg,
+				goTo = function()
+					return goTo
 				end,
-				logger = function()
-					return logger
+				handlers = function()
+					return handlers
 				end,
-				monsterSpawners = function()
-					return monsterSpawners
+				inventory = live.inventory,
+				RunService = RunService,
+				disableJumpRequests = disableJumpRequests,
+				distanceTo = distanceTo,
+				getHumanoid = getHumanoid,
+				getRootPart = getRootPart,
+				input = input,
+				useToyAt = useToyAt,
+				waitForLanding = waitForLanding,
+				walkTo = walkTo,
+			})
+
+			cannonLinks = __ratlas_require(53)()
+
+			pathLinks = __ratlas_require(54)()
+
+			jumpLinks = __ratlas_require(55)()
+
+			removelinks = __ratlas_require(56)()
+
+			pathNodes = __ratlas_require(57)()
+
+			finishHandlers()
+
+			__ratlas_require(58)({
+				buffs = live.buffs,
+				state = live.state,
+				setBuffs = function(value)
+					buffs = value
 				end,
-				state = function()
-					return state
-				end,
+				connections = connections,
+				localPlayer = localPlayer,
+			})
+
+			pickBoostedField = __ratlas_require(59)({
+				buffs = live.buffs,
+				cache = live.cache,
+				cfg = live.cfg,
+				inventory = live.inventory,
+				logger = live.logger,
+				monsterSpawners = live.monsterSpawners,
+				state = live.state,
 				toyUse = function()
 					return toyUse
 				end,
@@ -71398,28 +73042,16 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				setField = setField,
 			})
 
-			tokenFilter, watchLocalFX = __ratlas_require(49)({
-				tracked = function()
-					return tracked
-				end,
-				cfg = function()
-					return cfg
-				end,
-				state = function()
-					return state
-				end,
-				gameApi = function()
-					return gameApi
-				end,
-				secureCall = function()
-					return secureCall
-				end,
+			tokenFilter, watchLocalFX = __ratlas_require(60)({
+				tracked = live.tracked,
+				cfg = live.cfg,
+				state = live.state,
+				gameApi = live.gameApi,
+				secureCall = live.secureCall,
 				questData = function()
 					return questData
 				end,
-				buffs = function()
-					return buffs
-				end,
+				buffs = live.buffs,
 				discord = discord,
 				threads = threads,
 				ReplicatedStorage = ReplicatedStorage,
@@ -71433,7 +73065,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				end,
 			})
 
-			memoryMatch = __ratlas_require(50)(function()
+			memoryMatch = __ratlas_require(61)(function()
 				return gameApi
 			end, function()
 				return logger
@@ -71441,22 +73073,12 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				return secureCall
 			end, RunService, gameGui)
 
-			handleAmuletPopup, autoStarAmulet, autoMoonAmulet = __ratlas_require(51)({
-				cfg = function()
-					return cfg
-				end,
-				gameApi = function()
-					return gameApi
-				end,
-				logger = function()
-					return logger
-				end,
-				secureCall = function()
-					return secureCall
-				end,
-				state = function()
-					return state
-				end,
+			handleAmuletPopup, autoStarAmulet, autoMoonAmulet = __ratlas_require(62)({
+				cfg = live.cfg,
+				gameApi = live.gameApi,
+				logger = live.logger,
+				secureCall = live.secureCall,
+				state = live.state,
 				ui = function()
 					return ui
 				end,
@@ -71470,260 +73092,38 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				localPlayer = localPlayer,
 			})
 
-			skipDialog = function(dialog, v120, pickFirstOption)
-				local optionFrame = dialog.OptionFrame
-				local now = os.clock()
+			skipDialog, closePopups = __ratlas_require(63)({
+				buffs = live.buffs,
+				secureCall = live.secureCall,
+				ReplicatedStorage = ReplicatedStorage,
+				RunService = RunService,
+				gameGui = gameGui,
+				getHumanoid = getHumanoid,
+				handleAmuletPopup = handleAmuletPopup,
+				input = input,
+				localPlayer = localPlayer,
+				memoryMatch = memoryMatch,
+			})
 
-				while not (not dialog.Visible or not (os.clock() - now < 20)) do
-					if not optionFrame.Visible then
-						local incrementDialogue = localPlayer.PlayerGui.Camera.Controllers.NPC.IncrementDialogue
-						secureCall(incrementDialogue.Invoke, incrementDialogue)
-						RunService.Heartbeat:Wait()
-					else
-						input:pressButton(
-							pickFirstOption and optionFrame.Option1
-								or optionFrame.Option3.Visible and optionFrame.Option3
-								or optionFrame.Option2.Visible and optionFrame.Option2
-								or optionFrame.Option1,
-							true,
-							true
-						)
-					end
-				end
-			end
+			claimHive = __ratlas_require(64)({
+				cfg = live.cfg,
+				state = live.state,
+				RunService = RunService,
+				goTo = goTo,
+				input = input,
+				localPlayer = localPlayer,
+			})
 
-			closePopups = function()
-				local dialog = gameGui.Dialog
-				local beeStats = localPlayer.PlayerGui.ScreenGui.BeeStats
-				local beePopUp = localPlayer.PlayerGui.ScreenGui.BeePopUp
-				local windShrineGui = localPlayer.PlayerGui.ScreenGui.WindShrineGui
-				local questionBox = localPlayer.PlayerGui.ScreenGui.QuestionBox
-				local quantityBox = localPlayer.PlayerGui.ScreenGui.QuantityBox
-
-				if dialog.Visible then
-					skipDialog(dialog)
-				end
-
-				if windShrineGui.Visible then
-					local cancelButton = windShrineGui.Box.CancelButton
-
-					while windShrineGui.Visible do
-						input:pressButton(cancelButton, true, true)
-					end
-
-					local now = os.clock()
-
-					while not dialog.Visible and os.clock() - now < 2 do
-						RunService.Heartbeat:Wait()
-					end
-
-					if dialog.Visible then
-						skipDialog(dialog)
-					end
-				end
-
-				if questionBox.Visible then
-					local noButton = questionBox.Box.NoButton
-
-					while questionBox.Visible do
-						input:pressButton(noButton, true, true)
-					end
-				end
-
-				if quantityBox.Visible then
-					local cancelButton = quantityBox.Box.CancelButton
-
-					while quantityBox.Visible do
-						input:pressButton(cancelButton, true, true)
-					end
-				end
-
-				if beeStats.Visible then
-					secureCall(require(ReplicatedStorage.Gui.BeeInspector).Close)
-
-					while not (not beeStats.Visible or not (beeStats.AbsoluteSize.X > 10)) do
-						RunService.Heartbeat:Wait()
-					end
-				end
-
-				if beePopUp.Visible then
-					secureCall(require(ReplicatedStorage.Gui.BeePopUp).Close)
-
-					while not (not beePopUp.Visible or not (beePopUp.AbsoluteSize.X > 10)) do
-						RunService.Heartbeat:Wait()
-					end
-				end
-
-				if localPlayer.PlayerGui.ScreenGui.RewardsPopUp.Visible then
-					handleAmuletPopup()
-				end
-
-				local minigameLayer = gameGui.MinigameLayer
-
-				if buffs.AntChallenge then
-					getHumanoid().Health = 0
-					localPlayer.CharacterAdded:Wait()
-					task.wait(1)
-				end
-
-				if minigameLayer.Visible then
-					for _, child in ipairs(minigameLayer:GetChildren()) do
-						local GuiGrid = child:FindFirstChild("GuiGrid")
-
-						if
-							not (
-								not GuiGrid
-								or child.Position.Y.Scale == 1
-								or not child:FindFirstChild("ChancesFrame")
-								or child.ChancesFrame.CountLabel.Text == "0"
-							)
-						then
-							for _, child2 in ipairs(GuiGrid:GetChildren()) do
-								if child2:FindFirstChild("MemoryMatchGuiSlot") then
-									memoryMatch:Do(child, child2, child2:GetChildren())
-									break
-								end
-							end
-						end
-					end
-				end
-			end
-
-			local function claimHiveSlot(slotIndex)
-				local hive = workspace.Honeycombs:FindFirstChild("Hive" .. slotIndex)
-
-				if not (not hive or hive.Owner.Value) then
-					for i = 1, 4 do
-						if pcall(goTo, hive.patharrow.Base.Position, "Hive") then
-							break
-						end
-
-						if i ~= 4 then
-							continue
-						end
-						return
-					end
-
-					if input:pressActivateButton() == "Claim Hive" then
-						input:pressActivateButton(true)
-						local now = os.clock()
-
-						while not localPlayer:FindFirstChild("Honeycomb") and os.clock() - now < 2 do
-							RunService.Heartbeat:Wait()
-						end
-					end
-				end
-			end
-
-			claimHive = function()
-				if _G.disablehive then
-					state.bees = 35
-					return
-				end
-
-				while not localPlayer:FindFirstChild("Honeycomb") and cfg do
-					if not RunService.Heartbeat:Wait() then
-						break
-					end
-
-					if not _G.hive then
-						for i = 6, 1, -1 do
-							if not localPlayer:FindFirstChild("Honeycomb") then
-								claimHiveSlot(i)
-								continue
-							end
-							break
-						end
-					else
-						claimHiveSlot(_G.hive)
-
-						if not localPlayer:FindFirstChild("Honeycomb") then
-							for i = 1, 6 do
-								if not localPlayer:FindFirstChild("Honeycomb") then
-									claimHiveSlot(i)
-									continue
-								end
-								break
-							end
-						end
-					end
-				end
-
-				while localPlayer.SpawnPos.Value.Position.Y < 0 do
-					RunService.Heartbeat:Wait()
-				end
-
-				if not cfg then
-					return
-				end
-				state.hive = localPlayer.Honeycomb.Value
-				local gates = workspace.Gates
-				local gate35 = gates:FindFirstChild("35 Bee Gate")
-				local gate30 = gates:FindFirstChild("30 Bee Gate")
-				local gate25 = gates:FindFirstChild("25 Bee Gate")
-				local gate20 = gates:FindFirstChild("20 Bee Gate")
-				local gate15 = gates:FindFirstChild("15 Bee Gate")
-				local gate10 = gates:FindFirstChild("10 Bee Gate")
-				local gate5 = gates:FindFirstChild("5 Bee Gate")
-				local DapperShop = gates:FindFirstChild("Dapper Shop")
-				local BlueHQGate = gates:FindFirstChild("Blue HQ Gate")
-				local RedHQGate = gates:FindFirstChild("Red HQ Gate")
-
-				if not (not DapperShop or DapperShop.Door.CanCollide) then
-					state.dapper = true
-				end
-
-				if not (not BlueHQGate or BlueHQGate.Door.CanCollide) then
-					state.bluehq = true
-				end
-
-				if not (not RedHQGate or RedHQGate.Door.CanCollide) then
-					state.redhq = true
-				end
-
-				if not (not gate35 or gate35.Door.CanCollide) then
-					state.bees = 35
-				elseif not (not gate30 or gate30.Door.CanCollide) then
-					state.bees = 30
-				elseif not (not gate25 or gate25.Door.CanCollide) then
-					state.bees = 25
-				elseif not (not gate20 or gate20.Door.CanCollide) then
-					state.bees = 20
-				elseif not (not gate15 or gate15.Door.CanCollide) then
-					state.bees = 15
-				elseif not gate10 or gate10.Door.CanCollide then
-					if not gate5 or gate5.Door.CanCollide then
-						state.bees = 0
-					else
-						state.bees = 5
-					end
-				else
-					state.bees = 10
-				end
-			end
-
-			autoGiftedBasic, autoMutations, autoRoyalJelly = __ratlas_require(52)({
-				cfg = function()
-					return cfg
-				end,
-				state = function()
-					return state
-				end,
+			autoGiftedBasic, autoMutations, autoRoyalJelly = __ratlas_require(65)({
+				cfg = live.cfg,
+				state = live.state,
 				ui = function()
 					return ui
 				end,
-				gameApi = function()
-					return gameApi
-				end,
-				inventory = function()
-					return inventory
-				end,
-				logger = function()
-					return logger
-				end,
-				secureCall = function()
-					return secureCall
-				end,
+				gameApi = live.gameApi,
+				inventory = live.inventory,
+				logger = live.logger,
+				secureCall = live.secureCall,
 				RunService = RunService,
 				controls = controls,
 				distanceTo = distanceTo,
@@ -71732,37 +73132,19 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				locations = locations,
 			})
 
-			reportStatus = __ratlas_require(53)({
+			reportStatus = __ratlas_require(66)({
 				honeyStats = function()
 					return honeyStats
 				end,
-				cfg = function()
-					return cfg
-				end,
-				state = function()
-					return state
-				end,
-				buffs = function()
-					return buffs
-				end,
-				tracked = function()
-					return tracked
-				end,
-				gameApi = function()
-					return gameApi
-				end,
-				logger = function()
-					return logger
-				end,
-				monsterSpawners = function()
-					return monsterSpawners
-				end,
-				secureCall = function()
-					return secureCall
-				end,
-				inventory = function()
-					return inventory
-				end,
+				cfg = live.cfg,
+				state = live.state,
+				buffs = live.buffs,
+				tracked = live.tracked,
+				gameApi = live.gameApi,
+				logger = live.logger,
+				monsterSpawners = live.monsterSpawners,
+				secureCall = live.secureCall,
+				inventory = live.inventory,
 				remoteData = function()
 					return remoteData
 				end,
@@ -71784,223 +73166,67 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				ReplicatedStorage = ReplicatedStorage,
 			})
 
-			local function findEggTile(eggGui, eggImage)
-				for _, child in ipairs(eggGui.EggsBox.EggsFrame:GetChildren()) do
-					if child.Name ~= "GuiTile" then
-						continue
-					end
-					local objCard = child.StageGrow.StagePop.StageFlip.ObjCard
-					if objCard.ObjContent.ObjImage.Image ~= eggImage then
-						continue
-					end
-
-					if objCard.ObjContent.ObjImage.ImageTransparency ~= 0 then
-						continue
-					end
-					return objCard.ObjButton
-				end
-			end
-
 			do
-				local function stickerPrinter(name)
-					if not getTimer(name) then
-						local printerTime = gameApi:Cache({ "SystemTimes", "StickerPrinter" })
-						if not (not printerTime or not (workspace:GetServerTimeNow() - printerTime <= 3600)) then
-							setTimer(name, os.time() + (3600 - (workspace:GetServerTimeNow() - printerTime)))
-							return
-						end
-					end
+				local stickerPrinter = __ratlas_require(67)({
+					cfg = live.cfg,
+					gameApi = live.gameApi,
+					ui = function()
+						return ui
+					end,
+					inventory = live.inventory,
+					logger = live.logger,
+					getTimer = getTimer,
+					setTimer = setTimer,
+					controls = controls,
+					reportStatus = reportStatus,
+					goTo = goTo,
+					input = input,
+				})
 
-					local selectedCount = 0
-					local eggType = nil
+				useToyTimed = __ratlas_require(68)({
+					cfg = live.cfg,
+					gameApi = live.gameApi,
+					ui = function()
+						return ui
+					end,
+					inventory = live.inventory,
+					logger = live.logger,
+					secureCall = live.secureCall,
+					toyUse = function()
+						return toyUse
+					end,
+					controls = controls,
+					reportStatus = reportStatus,
+					goTo = goTo,
+				})
 
-					if cfg.toys.printereggs then
-						for k in pairs(cfg.toys.printereggs) do
-							selectedCount += 1
-						end
-					end
-
-					if selectedCount == 0 then
-						controls["Auto Sticker Printer"].Set(false)
-						ui.Notify("Auto Sticker Printer", "No egg types selected")
-						return
-					end
-
-					local inventoryItems = inventory:Fetch()
-
-					for k in pairs(cfg.toys.printereggs) do
-						if inventoryItems[k] then
-							eggType = k
-							break
-						end
-					end
-
-					if not eggType then
-						setTimer(name, os.time() + 300)
-						return
-					end
-					reportStatus(3)
-					logger.log("Doing Sticker Printer (" .. eggType .. ")")
-					goTo(workspace.Toys[name].Platform.Position, name)
-					gameApi:Event("StickerPrinterActivate", eggType)
-					task.wait(0.5)
-					setTimer(name, os.time() + 3608)
-					task.wait(8)
-					input:closeEggMenu()
-				end
-
-				useToyTimed = function(label)
-					local ok = not toyUse.time[label]
-
-					if not ok then
-						local lastUse = toyUse.time[label]
-						ok = not (os.clock() - lastUse < 300)
-					end
-
-					if ok then
-						if cfg.toys.stackmethod ~= "Tickets" or inventory:Has({ Ticket = 25 }) then
-							if cfg.toys.stackmethod ~= "Stickers" then
-								reportStatus(3)
-								logger.log("Doing Sticker Stacker")
-								goTo(workspace.Toys[label].Platform.Position, label)
-								toyUse.time[label] = os.clock()
-								gameApi:Event("StickerStackActivate", "Tickets")
-							else
-								local selectedCount = 0
-
-								if cfg.toys.stackselect then
-									for k in pairs(cfg.toys.stackselect) do
-										selectedCount += 1
-									end
-								end
-
-								if selectedCount == 0 then
-									controls["Auto Sticker Stacker"].Set(false)
-									ui.Notify("Auto Sticker Stacker", "No stickers selected")
-									return
-								end
-
-								local stickerFile = nil
-								local stickerName = nil
-								local donatableFiles =
-									secureCall(gameApi.StickerStack.GetDonatableStickerFiles, gameApi:Cache())
-								if not donatableFiles then
-									toyUse.time[label] = os.clock()
-									return
-								end
-
-								for _, file in ipairs(donatableFiles) do
-									local typeName = secureCall(file.GetTypeName, file)
-
-									if typeName then
-										if not string.find(typeName, "Star Sign") then
-											if not string.find(typeName, "Cub Skin") then
-												if cfg.toys.stackselect[typeName] then
-													stickerName = typeName
-													stickerFile = file
-													break
-												end
-											end
-										end
-									end
-								end
-
-								if not stickerFile then
-									toyUse.time[label] = os.clock()
-									return
-								end
-								reportStatus(3)
-								logger.log("Doing Sticker Stacker (" .. stickerName .. ")")
-								goTo(workspace.Toys[label].Platform.Position, label)
-								toyUse.time[label] = os.clock()
-								gameApi:Event("StickerStackActivate", stickerFile)
-							end
-
-							return
-						end
-					end
-				end
-
-				local function discardStickers()
-					local selectedCount = 0
-
-					if cfg.toys.discardselect then
-						for k in pairs(cfg.toys.discardselect) do
-							selectedCount += 1
-						end
-					end
-
-					if selectedCount == 0 then
-						controls["Auto Delete Stickers"].Set(false)
-						ui.Notify("Auto Delete Stickers", "No stickers selected")
-						return
-					end
-
-					inventory.time.discardstickers = os.clock()
-					local Stickers = gameApi:Cache("Stickers")
-
-					for _, sticker in ipairs(Stickers.Book) do
-						local stickerName = secureCall(sticker.GetTypeName, sticker)
-
-						if
-							not (
-								not stickerName
-								or not (
-									not string.find(stickerName, "Star Sign")
-									and not string.find(stickerName, "Cub Skin")
-									and cfg.toys.discardselect[stickerName]
-								)
-							)
-						then
-							logger.log("Discarding", stickerName)
-							gameApi:Event("StickerDiscard", sticker)
-							task.wait(0.25)
-						end
-					end
-
-					for _, sticker in ipairs(Stickers.Inbox) do
-						local stickerName = secureCall(sticker.GetTypeName, sticker)
-
-						if
-							not (
-								not stickerName
-								or not (
-									not string.find(stickerName, "Star Sign")
-									and not string.find(stickerName, "Cub Skin")
-									and cfg.toys.discardselect[stickerName]
-								)
-							)
-						then
-							logger.log("Discarding", stickerName)
-							gameApi:Event("StickerDiscard", sticker)
-							task.wait(0.25)
-						end
-					end
-				end
+				local discardStickers = __ratlas_require(69)({
+					cfg = live.cfg,
+					gameApi = live.gameApi,
+					ui = function()
+						return ui
+					end,
+					inventory = live.inventory,
+					logger = live.logger,
+					secureCall = live.secureCall,
+					controls = controls,
+				})
 
 				farmState = {}
-				__ratlas_require(54)(farmState, {
-					cfg = function()
-						return cfg
-					end,
-					currentField = function()
-						return currentField
-					end,
+				__ratlas_require(70)(farmState, {
+					cfg = live.cfg,
+					currentField = live.currentField,
 					currentFieldName = function()
 						return currentFieldName
 					end,
-					gameApi = function()
-						return gameApi
-					end,
+					gameApi = live.gameApi,
 					position = function()
 						return position
 					end,
 					threadCount = function()
 						return threadCount
 					end,
-					tracked = function()
-						return tracked
-					end,
+					tracked = live.tracked,
 					vector = function()
 						return vector
 					end,
@@ -72016,16 +73242,10 @@ local function runRatlas(selectedConfigName, selectedConfig)
 					walkTo = walkTo,
 				})
 
-				__ratlas_require(55)({
-					cfg = function()
-						return cfg
-					end,
-					currentField = function()
-						return currentField
-					end,
-					tracked = function()
-						return tracked
-					end,
+				__ratlas_require(71)({
+					cfg = live.cfg,
+					currentField = live.currentField,
+					tracked = live.tracked,
 					distanceTo = distanceTo,
 					getFieldAt = getFieldAt,
 					localPlayer = localPlayer,
@@ -72037,9 +73257,9 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				local touchedMarks = {}
 
 				local buffNames
-				tokenPriority, patterns, buffNames = __ratlas_require(56)()
+				tokenPriority, patterns, buffNames = __ratlas_require(72)()
 
-				local pickLob = __ratlas_require(57)(function()
+				local pickLob = __ratlas_require(73)(function()
 					return cfg
 				end, function()
 					return tracked
@@ -72047,34 +73267,20 @@ local function runRatlas(selectedConfigName, selectedConfig)
 					return currentField
 				end, getHumanoid, getFieldAt, isPathClear, distanceTo, lobByIcon)
 
-				local pickTargetLegacy = __ratlas_require(58)({
-					cfg = function()
-						return cfg
-					end,
-					tracked = function()
-						return tracked
-					end,
-					state = function()
-						return state
-					end,
-					currentField = function()
-						return currentField
-					end,
+				local pickBaseTarget = __ratlas_require(74)({
+					cfg = live.cfg,
+					tracked = live.tracked,
+					state = live.state,
+					currentField = live.currentField,
 					currentFieldName = function()
 						return currentFieldName
 					end,
 					position = function()
 						return position
 					end,
-					buffs = function()
-						return buffs
-					end,
-					gameApi = function()
-						return gameApi
-					end,
-					secureCall = function()
-						return secureCall
-					end,
+					buffs = live.buffs,
+					gameApi = live.gameApi,
+					secureCall = live.secureCall,
 					getFieldAt = getFieldAt,
 					isPathClear = isPathClear,
 					distanceTo = distanceTo,
@@ -72088,238 +73294,37 @@ local function runRatlas(selectedConfigName, selectedConfig)
 					pickLob = pickLob,
 				})
 
-				local farmPriorityMasks = {
-					["Combo Coconuts"] = { combococonuts = true, comboamount = true },
-					["Showers"] = { showers = true },
-					["Precise"] = { precise = true, precise2 = true, precisegroup = true, precisemark = true },
-					["Digital Smiley"] = { dupedsmiley = true },
-					["Digital Bear Morphs"] = { dupedbear = true },
-					["Petals"] = { petals = true },
-					["Digital Tokens"] = { dupedtokens = true },
-					["Puppy Ball"] = { puppyball = true },
-					["Coconuts"] = { coconuts = true },
-					["Token Link"] = { tokenlink = true },
-					["Priority Tokens"] = { tokens = true },
-					["Clouds"] = { clouds = true },
-					["Fuzz Bombs"] = { fuzzbombs = true },
-					["Bubbles"] = { bubbles = true },
-					["Fires"] = { flames = true },
-					["Triangulate"] = { triangulate = true },
-					["Other Tokens"] = { tokens = true },
-					["Leaves"] = { leaves = true },
-				}
-				local prioritySetting, priorityOrder
+				pickTarget = __ratlas_require(90)({
+					cfg = live.cfg,
+					state = live.state,
+					tracked = live.tracked,
+					buffs = live.buffs,
+					currentField = live.currentField,
+					distanceTo = distanceTo,
+					getFarmPriorities = getFarmPriorities,
+					getFieldAt = getFieldAt,
+					isPathClear = isPathClear,
+					pickLob = pickLob,
+					pickBaseTarget = pickBaseTarget,
+					tokenPriority = tokenPriority,
+				})
 
-				local function selectFarmCategory(opts, name)
-					local mask = farmPriorityMasks[name]
-					local buckets = {}
-					local hasTargets = false
-
-					for key in pairs(mask) do
-						if key == "comboamount" or key == "precisegroup" or key == "precisemark" then
-							buckets[key] = tracked[key]
-						else
-							local entries = {}
-							for item, value in pairs(tracked[key]) do
-								local allowed = true
-								if key == "tokens" then
-									local cached = item.Name == true
-									local icon = cached and item.Icon or item.FrontDecal.Texture
-									local priority = cached and item.Rainbow
-										or not cached and item:FindFirstChild("Spots")
-										or tokenPriority.autofarm[string.match(icon, "%d+")]
-									allowed = not not priority == (name == "Priority Tokens")
-								end
-
-								if allowed and opts.range then
-									local object = item
-									if
-										key == "precise2"
-										or type(item) == "number"
-										or key == "flames" and type(value) ~= "number"
-									then
-										object = value
-									elseif key == "clouds" or key == "fuzzbombs" then
-										object = item:FindFirstChild("Plane")
-									end
-									allowed = object and (opts.origin - object.Position).magnitude < opts.range
-								end
-
-								if allowed then
-									entries[item] = value
-									hasTargets = true
-								end
-							end
-							buckets[key] = entries
-						end
-					end
-
-					if not hasTargets then
-						return
-					end
-
-					local empty = {}
-					local view = setmetatable({}, {
-						__index = function(_, key)
-							if mask[key] then
-								return buckets[key]
-							elseif key ~= "comboamount" then
-								return empty
-							end
-						end,
-						__newindex = function(self, key, value)
-							if mask[key] then
-								rawset(self, key, value)
-							end
-						end,
-					})
-					local probe = table.clone(opts)
-					probe.blooms = false
-					if opts.avoid then
-						probe.avoid = table.clone(opts.avoid)
-					end
-					local kind, target = pickTargetLegacy(probe, view)
-					return kind, target, probe, rawget(view, "comboamount")
-				end
-
-				pickTarget = function(opts)
-					local autofarm = cfg.autofarm
-					if
-						not opts.farmpriorities
-						or type(autofarm.farmpriorities) ~= "string"
-						or opts.loot
-						or opts.avoid
-						or opts.rbc
-						or opts.nowait
-						or opts.range and not opts.origin
-						or opts.origin and not opts.range
-						or opts.ignorefield
-						or opts.petals
-						or opts.dupedtokens
-						or opts.dupedtokensquest
-						or opts.combo
-					then
-						return pickTargetLegacy(opts)
-					end
-
-					if autofarm.autoxflame and not opts.origin and not opts.range then
-						for _, child in ipairs(state.passivesgrid:GetChildren()) do
-							local background = child:FindFirstChild("BG")
-							local icon = background and background:FindFirstChild("Icon")
-							if icon and icon.Image == "rbxassetid://2594637519" then
-								if icon.ImageTransparency == 0 and tonumber(background.Text.Text) >= 18 then
-									return pickTargetLegacy(opts)
-								end
-								break
-							end
-						end
-					end
-
-					if prioritySetting ~= autofarm.farmpriorities then
-						prioritySetting = autofarm.farmpriorities
-						priorityOrder = getFarmPriorities()
-					end
-
-					local preciseProbe = table.clone(opts)
-					preciseProbe.origin = nil
-					preciseProbe.range = nil
-					local preciseKind, preciseTarget, preciseOptions = selectFarmCategory(preciseProbe, "Precise")
-					if preciseOptions and preciseOptions.avoid then
-						opts.avoid = preciseOptions.avoid
-					end
-
-					local areaLimited = opts.origin and opts.range
-					for _, name in ipairs(priorityOrder) do
-						if name == "Flowers" then
-							return
-						elseif name == "Lobs" then
-							local lob = pickLob(opts)
-							if lob then
-								return "Lob", lob
-							end
-						elseif name == "Blooms" then
-							if
-								opts.blooms
-								and not opts.origin
-								and not opts.range
-								and (not autofarm.autoscorchingstar or not buffs["Scorching Star Aura"])
-							then
-								local bestBloom
-								for bloom in pairs(tracked.blooms) do
-									local stem = bloom:FindFirstChild("Stem")
-									if
-										stem
-										and getFieldAt(stem.Position) == currentField
-										and (not opts.avoid or not isPathClear(stem.Position, opts.avoid))
-									then
-										local distance = distanceTo(stem.Position, true)
-										if not bestBloom or distance < bestBloom.distance then
-											bestBloom = { position = stem.Position, distance = distance }
-										end
-									end
-								end
-								if bestBloom then
-									opts.origin = bestBloom.position
-									opts.range = 25
-									areaLimited = true
-								end
-							end
-						else
-							local kind, target, probe, comboamount
-							if name == "Precise" and not areaLimited then
-								kind, target, probe = preciseKind, preciseTarget, preciseOptions
-							else
-								kind, target, probe, comboamount = selectFarmCategory(opts, name)
-							end
-
-							if
-								kind
-								and (
-									not areaLimited
-									or kind == "Triangulate"
-									or target and (opts.origin - target.Position).magnitude < opts.range
-								)
-							then
-								if comboamount then
-									tracked.comboamount = comboamount
-								end
-								if probe.avoid then
-									opts.avoid = probe.avoid
-								end
-								return kind, target
-							end
-						end
-					end
-				end
-
-				collectObject, collectTarget = __ratlas_require(62)({
-					buffs = function()
-						return buffs
-					end,
-					cfg = function()
-						return cfg
-					end,
+				collectObject, collectTarget = __ratlas_require(91)({
+					buffs = live.buffs,
+					cfg = live.cfg,
 					collectObject = function()
 						return collectObject
 					end,
-					currentField = function()
-						return currentField
-					end,
-					logger = function()
-						return logger
-					end,
+					currentField = live.currentField,
+					logger = live.logger,
 					pickTarget = function()
 						return pickTarget
 					end,
 					position = function()
 						return position
 					end,
-					state = function()
-						return state
-					end,
-					tracked = function()
-						return tracked
-					end,
+					state = live.state,
+					tracked = live.tracked,
 					vector = function()
 						return vector
 					end,
@@ -72333,890 +73338,120 @@ local function runRatlas(selectedConfigName, selectedConfig)
 					touchedMarks = touchedMarks,
 				})
 
-				farmStep = function(options)
-					if
-						not collectTarget(options)
-						and not options.ignoreflower
-						and (not nextMoveTime or nextMoveTime < os.clock())
-					then
-						local target = randomFieldPosition(options)
-
-						if
-							not target
-							or not options.loot
-								and not options.skipoverlap
-								and not (not cfg.autofarm.farmballoons2 and not cfg.autofarm.farmmarks or questTasks:check(
-									target
-								))
-						then
-							nextMoveTime = os.clock() + 0.2
-						else
-							local distance = distanceTo(target, true)
-
-							if distance > 5 then
-								local travelTime = distance / getHumanoid().WalkSpeed
-								nextMoveTime = os.clock() + (travelTime > 1 and 1 or travelTime)
-								getHumanoid():MoveTo(target)
-							else
-								nextMoveTime = os.clock() + 0.2
-							end
-						end
-					end
-				end
-
-				walkPattern = function()
-					local x = vector.X
-					local z = vector.Z
-					local pattern = patterns[cfg.autofarm.pattern]
-					local startCorner = cfg.autofarm.patternstart == "Top Left" and 1
-						or cfg.autofarm.patternstart == "Top Right" and 2
-						or cfg.autofarm.patternstart == "Bottom Left" and 3
-						or cfg.autofarm.patternstart == "Bottom Right" and 4
-						or 5
-					local target = startCorner == 1
-
-					if target then
-						local v138 = position.Z - z / 2 + pattern[4]
-						target = Vector3.new(position.X - x / 2 + pattern[3], getRootPart().Position.Y, v138)
-					end
-
-					if not target then
-						target = startCorner == 2
-
-						if target then
-							local v138 = position.Z - z / 2 + pattern[4]
-							target = Vector3.new(position.X + x / 2 - pattern[3], getRootPart().Position.Y, v138)
-						end
-					end
-
-					if not target then
-						target = startCorner == 3
-
-						if target then
-							local v138 = position.Z + z / 2 - pattern[4]
-							target = Vector3.new(position.X - x / 2 + pattern[3], getRootPart().Position.Y, v138)
-						end
-					end
-
-					if not target then
-						target = startCorner == 4
-
-						if target then
-							local v138 = position.Z + z / 2 - pattern[4]
-							target = Vector3.new(position.X + x / 2 - pattern[3], getRootPart().Position.Y, v138)
-						end
-					end
-
-					if not target then
-						local v138 = position.Z - pattern[2]
-						target = Vector3.new(position.X - pattern[1], getRootPart().Position.Y, v138)
-					end
-
-					local function applyMoves(moveString)
-						local directions = string.match(moveString, "%a+") or ""
-						local stepSize = (
-							directions == "NW"
-							or directions == "NE"
-							or directions == "SW"
-							or directions == "SE"
-						)
-								and 5
-							or 10
-						local stepCount = string.match(moveString, "%d+%.?%d*") or 1
-
-						string.gsub(directions, ".", function(direction)
-							if startCorner == 2 then
-								target += Vector3.new(
-									(direction == "E" and -stepCount or direction == "W" and stepCount or 0) * stepSize,
-									0,
-									(direction == "N" and -stepCount or direction == "S" and stepCount or 0) * stepSize
-								)
-							elseif startCorner ~= 3 then
-								if startCorner ~= 4 then
-									target += Vector3.new(
-										(direction == "E" and stepCount or direction == "W" and -stepCount or 0)
-											* stepSize,
-										0,
-										(direction == "N" and -stepCount or direction == "S" and stepCount or 0)
-											* stepSize
-									)
-								else
-									target += Vector3.new(
-										(direction == "E" and -stepCount or direction == "W" and stepCount or 0)
-											* stepSize,
-										0,
-										(direction == "N" and stepCount or direction == "S" and -stepCount or 0)
-											* stepSize
-									)
-								end
-							else
-								target += Vector3.new(
-									(direction == "E" and stepCount or direction == "W" and -stepCount or 0) * stepSize,
-									0,
-									(direction == "N" and stepCount or direction == "S" and -stepCount or 0) * stepSize
-								)
-							end
-						end)
-
-						return target
-					end
-
-					for i, move in ipairs(pattern) do
-						if getHumanoid().Health == 0 then
-							error("return", 0)
-						elseif i ~= 1 then
-							if i > 4 then
-								walkTo(applyMoves(move), true, 0)
-							end
-						else
-							walkTo(target, true, 0)
-						end
-					end
-				end
-
-				farmFor = function(options, maxCount, interval)
-					local now = os.clock()
-					local stepsDone = 0
-
-					while stepsDone <= maxCount do
-						if not RunService.Heartbeat:Wait() then
-							break
-						end
-
-						if not ((interval or 1.2) < os.clock() - now) then
-							if getHumanoid().Health == 0 then
-								error("return", 0)
-							end
-						else
-							stepsDone += 1
-						end
-
-						farmStep(options)
-					end
-				end
-
-				setFacing = function(enabled)
-					if not enabled or threads:Get("face") then
-						if
-							not enabled
-							and not cfg.face.balloons
-							and not cfg.face.gballoons
-							and not cfg.face.bubbles
-							and not cfg.face.gbubbles
-							and not cfg.face.blooms
-							and not cfg.face.center
-							and not cfg.face.fires
-						then
-							threads:Cancel("face")
-							state.stopdig = nil
-
-							if not state.questgyro and state.gyro then
-								state.gyro:Destroy()
-								state.gyro = nil
-							end
-						end
-					else
-						threads:Add("face", function()
-							while RunService.Heartbeat:Wait() do
-								if not cfg.autofarm.enabled or not (not state.stop and not state.stopface) then
-									if not state.questgyro and state.gyro then
-										state.gyro:Destroy()
-										state.gyro = nil
-									else
-										state.stopdig = nil
-									end
-								else
-									local faceTarget = nil
-									local field = getFieldAt(getRootPart().Position)
-
-									if field then
-										if cfg.face.bubbles then
-											for k, bubble in pairs(tracked.bubbles) do
-												if type(k) == "number" then
-													k = bubble
-												end
-
-												if distanceTo(k.Position, true) > 6 then
-													if getFieldAt(k.Position) == field then
-														local distance = distanceTo(k.Position, true)
-
-														if not faceTarget or faceTarget.d < distance then
-															faceTarget = { d = distance, v = k }
-														end
-													end
-												end
-											end
-										end
-
-										if cfg.face.gbubbles then
-											for k, bubble in pairs(tracked.bubbles) do
-												if type(k) == "number" then
-													k = bubble
-												end
-
-												if
-													not (
-														(k.Name ~= true or not k.Gold)
-															and (k.Name == true or k.BrickColor.Name ~= "Fire Yellow")
-														or not (
-															not not (distanceTo(k.Position, true) > 6)
-															and getFieldAt(k.Position) == field
-														)
-													)
-												then
-													local distance = distanceTo(k.Position, true)
-
-													if not faceTarget or faceTarget.d < distance then
-														faceTarget = { d = distance, v = k }
-													end
-												end
-											end
-										end
-
-										if not (not cfg.face.balloons or not buffs["Tidal Surge"]) then
-											for k in pairs(tracked.balloons) do
-												if
-													not (
-														not k:FindFirstChild("BalloonBody")
-														or not k:FindFirstChild("PlayerName")
-														or k.PlayerName.Value ~= localPlayer.Name
-														or not (
-															not not (distanceTo(k.BalloonBody.Position, true) > 6)
-															and getFieldAt(k.BalloonBody.Position) == field
-														)
-													)
-												then
-													local distance = distanceTo(k.BalloonBody.Position, true)
-
-													if not faceTarget or faceTarget.d < distance then
-														faceTarget = { d = distance, v = k.BalloonBody }
-													end
-												end
-											end
-										end
-
-										if not (not cfg.face.gballoons or not buffs["Tidal Surge"]) then
-											for k in pairs(tracked.balloons) do
-												if
-													not (
-														not k:FindFirstChild("BalloonBody")
-														or not k:FindFirstChild("PlayerName")
-														or k.PlayerName.Value ~= localPlayer.Name
-													)
-												then
-													if
-														not (
-															k.BalloonBody.BrickColor.Name ~= "Gold"
-															or not (
-																not not (distanceTo(k.BalloonBody.Position, true) > 6)
-																and getFieldAt(k.BalloonBody.Position) == field
-															)
-														)
-													then
-														local distance = distanceTo(k.BalloonBody.Position, true)
-
-														if not faceTarget or faceTarget.d < distance then
-															faceTarget = { d = distance, v = k.BalloonBody }
-														end
-													end
-												end
-											end
-										end
-
-										if cfg.face.blooms then
-											for k in pairs(tracked.blooms) do
-												local Stem = k:FindFirstChild("Stem")
-
-												if
-													not (
-														not Stem
-														or not (
-															not not (distanceTo(Stem.Position, true) > 6)
-															and getFieldAt(Stem.Position) == field
-														)
-													)
-												then
-													local distance = distanceTo(Stem.Position, true)
-
-													if not faceTarget or faceTarget.d < distance then
-														faceTarget = { d = distance, v = Stem }
-													end
-												end
-											end
-										end
-
-										if not cfg.face.fires or not cfg.face.refresh then
-											if cfg.face.fires then
-												for k, flame in pairs(tracked.flames) do
-													local flameIsObject = type(flame) ~= "number"
-
-													if flameIsObject then
-														k = flame
-													end
-
-													if
-														(
-															not flameIsObject
-																and not (not k:FindFirstChild("PF") or not (not not (k.PF.Size.Keypoints[1].Value > 1.4) and k.PF.Color.Keypoints[1].Value.G > 0.2))
-															or not (
-																not flameIsObject
-																or not (not not (k.Size > 1.4) and not k.Dark)
-															)
-														) and getFieldAt(k.Position) == field
-													then
-														local distance = distanceTo(k.Position, true)
-
-														if
-															distance > 4 and (not faceTarget or distance < faceTarget.d)
-														then
-															faceTarget = { d = distance, v = k }
-														end
-													end
-												end
-											end
-										else
-											local stopdig = nil
-
-											for k, flame in pairs(tracked.flames) do
-												local flameIsObject = type(flame) ~= "number"
-
-												if flameIsObject then
-													k = flame
-												end
-
-												if
-													not (
-														not flameIsObject
-														and not (
-															not k:FindFirstChild("PF")
-															or not (
-																not not (k.PF.Size.Keypoints[1].Value > 1.4)
-																and k.PF.Color.Keypoints[1].Value.G > 0.2
-															)
-														)
-													)
-												then
-													if not flameIsObject then
-														continue
-													end
-
-													if not (not not (k.Size > 1.4) and not k.Dark) then
-														continue
-													end
-												end
-
-												if getFieldAt(k.Position) == field then
-													local distance = distanceTo(k.Position, true)
-
-													if
-														not (
-															(
-																not flameIsObject
-																or not (not not (k.T > 3) and distance < 30)
-															)
-															and not (
-																not flameIsObject
-																and not (
-																	not (os.clock() - flame < 3) or not (distance < 30)
-																)
-															)
-														)
-													then
-														stopdig = true
-													end
-
-													if
-														(
-																not flameIsObject
-																or not (k.T < 3)
-																or not (not not (distance > 4) and distance < 30)
-															)
-															and not (not flameIsObject and not not (os.clock() - flame > 3) and not not (distance > 4) and distance < 30)
-														or not (
-															not faceTarget
-															or not faceTarget.flame
-															or distance < faceTarget.d
-														)
-													then
-														if
-															distance > 4
-															and (
-																not faceTarget
-																or not faceTarget.flame and distance < faceTarget.d
-															)
-														then
-															faceTarget = { d = distance, v = k }
-														end
-													else
-														faceTarget = { flame = true, d = distance, v = k }
-													end
-												end
-											end
-
-											if not faceTarget or not faceTarget.flame then
-												state.stopdig = stopdig
-											else
-												state.stopdig = nil
-											end
-										end
-
-										if
-											not faceTarget
-											and not (not cfg.face.center or not (distanceTo(position, true) > 6))
-										then
-											faceTarget = { v = field }
-										end
-									end
-
-									if cfg.face.method ~= "BodyGyro" then
-										if faceTarget then
-											if
-												UserInputService.MouseIcon
-												~= "rbxasset://textures/MouseLockedCursor.png"
-											then
-												input.prepareInput()
-												input.pressKey(Enum.KeyCode.LeftShift)
-											end
-
-											local position2 = faceTarget.v.Position
-											local currentCamera = workspace.CurrentCamera
-											currentCamera.CFrame = CFrame.lookAt(
-												currentCamera.CFrame.Position,
-												Vector3.new(
-													position2.X,
-													currentCamera.CFrame.Position.Y - 30,
-													position2.Z
-												)
-											)
-										end
-									else
-										local rootPart = getRootPart()
-										local gyro = state.gyro
-
-										if not gyro then
-											gyro = Instance.new("BodyGyro")
-											state.gyro = gyro
-											gyro.D = 0
-											gyro.P = 5000
-											gyro.Parent = rootPart
-										end
-
-										if not faceTarget then
-											gyro.MaxTorque = Vector3.new(0, 0, 0)
-										else
-											gyro.MaxTorque = Vector3.new(0, math.huge, 0)
-											gyro.CFrame = CFrame.new(rootPart.Position, faceTarget.v.Position)
-										end
-									end
-								end
-							end
-						end)
-					end
-				end
-
-				equipAccessory = function(label, skipRespawn)
-					local isOwned = nil
-
-					for _, ownedItem in ipairs(gameApi:Cache("Accessories")) do
-						if ownedItem == label then
-							isOwned = true
-							break
-						end
-					end
-
-					if not isOwned then
-						controls["Auto Honey Mask"].Set(false)
-						controls["Auto RBC Mask"].Set(false)
-
-						if label == "Demon Mask" then
-							controls["Auto Demon Mask"].Set(false)
-						end
-
-						logger.warn(label, "is not owned")
-						return
-					end
-
-					reportStatus(3)
-					logger.log("Getting", label)
-					local succeeded = false
-
-					for i = 1, 4 do
-						succeeded = succeeded
-							or pcall(function()
-								if label == "Bubble Mask" then
-									goTo(locations.BlueHQ, tool)
-								elseif label == "Diamond Mask" then
-									goTo(locations.DiamondMaskShop, label)
-								elseif label == "Fire Mask" then
-									goTo(locations.RedHQ, label)
-								elseif label == "Demon Mask" then
-									goTo(locations.LavaShop, label)
-								elseif label ~= "Honey Mask" then
-									if label == "Gummy Mask" then
-										handlers["Glue Dispenser"](locations.GummyBearShop)
-									end
-								else
-									goTo(locations.Ace, label)
-								end
-							end)
-					end
-
-					if not succeeded then
-						task.wait(1)
-						error("return", 0)
-					end
-
-					task.wait(0.25)
-					gameApi:Event("ItemPackageEvent", "Equip", { Type = label, Category = "Accessory" })
-
-					if not skipRespawn and label == "Gummy Mask" then
-						getHumanoid().Health = 0
-						localPlayer.CharacterAdded:Wait()
-						task.wait(1)
-					end
-				end
-
-				equipCollector = function(label, skipRespawn)
-					local isOwned = nil
-
-					for _, ownedItem in ipairs(gameApi:Cache("Collectors")) do
-						if ownedItem == label then
-							isOwned = true
-							break
-						end
-					end
-
-					if not isOwned then
-						logger.warn(label, "is not owned")
-						controls["Auto RBC Tool"].Set(false)
-						return
-					end
-
-					reportStatus(3)
-					logger.log("Getting", label)
-					local succeeded = false
-
-					for i = 1, 4 do
-						succeeded = succeeded
-							or pcall(function()
-								if label == "Tide Popper" then
-									goTo(locations.BlueHQ, label)
-								elseif label == "Dark Scythe" then
-									goTo(locations.RedHQ, label)
-								elseif label ~= "Petal Wand" then
-									if label == "Gummyballer" then
-										handlers["Glue Dispenser"](locations.GummyBearShop)
-									end
-								else
-									goTo(locations["Petal Shop"], label)
-								end
-							end)
-					end
-
-					if not succeeded then
-						task.wait(1)
-						error("return", 0)
-					end
-
-					task.wait(0.25)
-					gameApi:Event("ItemPackageEvent", "Equip", { Type = label, Category = "Collector" })
-
-					if not skipRespawn and label == "Gummyballer" then
-						getHumanoid().Health = 0
-						localPlayer.CharacterAdded:Wait()
-						task.wait(1)
-					end
-				end
-
-				getAggroMobs = function()
-					local aggroPositions = {}
-
-					for k in pairs(tracked.mobs) do
-						local Target = k:FindFirstChild("Target")
-						local name = k.Name
-						if
-							not Target
-							or not Target.Value
-							or Target.Value.Name ~= localPlayer.Name
-							or not string.find(name, "Ladybug")
-								and not string.find(name, "Rhino")
-								and not string.find(name, "Spider")
-								and not string.find(name, "Mantis")
-								and not string.find(name, "Scorpion")
-								and not string.find(name, "Werewolf")
-						then
-							continue
-						end
-						local now = os.clock()
-						local HumanoidRootPart = k:FindFirstChild("HumanoidRootPart")
-
-						while not HumanoidRootPart and not (not k.Parent or not (os.clock() - now < 1)) do
-							HumanoidRootPart = k:FindFirstChild("HumanoidRootPart")
-							RunService.Heartbeat:Wait()
-						end
-
-						if not HumanoidRootPart or not k.Parent then
-							continue
-						end
-						local field = getFieldAt(HumanoidRootPart.Position)
-						local now2, pineSide = os.clock()
-						if not field or field ~= getFieldAt(getRootPart().Position) then
-							continue
-						end
-						walkTo(position, true, 8)
-						aggroPositions[k] = HumanoidRootPart.Position
-
-						while not (not k.Parent or not (os.clock() - now2 < 30)) do
-							if not RunService.Heartbeat:Wait() then
-								break
-							end
-
-							if getFieldAt(getRootPart().Position) ~= field then
-								return
-							end
-
-							if field.Name == "Pine Tree Forest" then
-								if not pineSide or pineSide == "left" then
-									walkTo(position - Vector3.new(0, 0, 15), true, 8)
-									pineSide = "right"
-								else
-									walkTo(position + Vector3.new(0, 0, 15), true, 8)
-									pineSide = "left"
-								end
-							end
-
-							task.wait(0.5)
-							disableJumpRequests()
-							task.wait(1)
-							aggroPositions[k] = HumanoidRootPart.Position
-						end
-					end
-
-					for _, mobPosition in pairs(aggroPositions) do
-						local stats = discord.stats
-						stats["Total Bug Kills"] = stats["Total Bug Kills"] + 1
-						farmFor({ ignoreprio = true, loot2 = true, loot = true, origin = mobPosition, range = 25 }, 9)
-					end
-				end
-
-				findPlanter = function(planterName)
-					for _, planter in ipairs(tracked.planters) do
-						if planter.name ~= planterName then
-							continue
-						end
-						return planter
-					end
-				end
-
-				local function harvestPlanter(planterData)
-					reportStatus(3)
-					logger.log("Harvesting", planterData.name, "in", planterData.field)
-					setField(planterData.field)
-					goToField()
-					walkTo(planterData.position, true, 5)
-					local planterTypes, actorID = secureCall(require(ReplicatedStorage.PlanterTypes).GetTypes)
-
-					for _, localPlanter in pairs(debug.getupvalue(gameApi.LocalPlanters, 1)) do
-						if localPlanter.IsMine then
-							if planterTypes[localPlanter.Type].DisplayName == planterData.name then
-								actorID = localPlanter.ActorID
-								break
-							end
-						end
-					end
-
-					if not actorID then
-						logger.warn("Failed to find planter ID for", planterData.name)
-						error("return", 0)
-					end
-
-					for i = 1, 2 do
-						if findPlanter(planterData.name) then
-							input:pressActivateButton()
-							gameApi:Event("PlanterModelCollect", actorID)
-							local now = os.clock()
-
-							while not (not findPlanter(planterData.name) or not (os.clock() - now < 2)) do
-								RunService.Heartbeat:Wait()
-							end
-						end
-					end
-
-					if findPlanter(planterData.name) then
-						logger.warn("Failed to harvest", planterData.name)
-						error("return", 0)
-					end
-
-					local stats = discord.stats
-					stats["Total Planters"] = stats["Total Planters"] + 1
-					farmFor({ loot = true }, planterData.name == "The Planter Of Plenty" and 50 or 40, 4)
-				end
-
-				local function plantMonthly(planterName, fieldName, suffix)
-					local ok = not inventory.time[planterName]
-
-					if not ok then
-						local plantedTime = inventory.time[planterName]
-						ok = not not (os.clock() - plantedTime > 30)
-					end
-
-					if ok then
-						reportStatus(3)
-						logger.log("Planting", planterName, "in", fieldName, suffix and "(" .. suffix .. ")" or "")
-						setField(fieldName)
-						goToField()
-						walkTo(position, true)
-
-						if inventory:Use(planterName) then
-							local now = os.clock()
-
-							while not findPlanter(planterName) and os.clock() - now < 2 do
-								RunService.Heartbeat:Wait()
-							end
-
-							return true
-						end
-					end
-				end
-
-				local function pickPlanterField(candidateFields, planterName)
-					local bestGrowth = 0
-					local bestPlanter = nil
-					local bestField = nil
-					local allowedplanters = cfg.autoquest.allowedplanters
-
-					if not (not candidateFields or not planterName or not inventory.planters[planterName]) then
-						for _, candidateField in ipairs(candidateFields) do
-							if availableFields[candidateField] then
-								local growth = planterInfo.planters[planterName].GrowthFields[candidateField] or 0
-
-								if bestGrowth < growth then
-									local occupied = nil
-
-									for _, planter in ipairs(tracked.planters) do
-										if planter.field == candidateField then
-											occupied = true
-											break
-										end
-									end
-
-									if not occupied then
-										bestGrowth = growth
-										bestPlanter = planterName
-										bestField = candidateField
-									end
-								end
-							end
-						end
-					elseif not planterName or not inventory.planters[planterName] then
-						if not candidateFields then
-							for k in pairs(availableFields) do
-								local occupied = nil
-
-								for _, planter in ipairs(tracked.planters) do
-									if planter.field == k then
-										occupied = true
-										break
-									end
-								end
-
-								if not occupied then
-									for k2, planter in pairs(planterInfo.planters) do
-										if
-											not (
-												not allowedplanters[k2]
-												or not (not findPlanter(k2) and inventory.planters[k2])
-											)
-										then
-											local growth = planter.GrowthFields[k] or 0
-
-											if bestGrowth < growth then
-												bestGrowth = growth
-												bestPlanter = k2
-												bestField = k
-											end
-										end
-									end
-								end
-							end
-						else
-							for _, candidateField in ipairs(candidateFields) do
-								if availableFields[candidateField] then
-									local occupied = nil
-
-									for _, planter in ipairs(tracked.planters) do
-										if planter.field == candidateField then
-											occupied = true
-											break
-										end
-									end
-
-									if not occupied then
-										for k, planter in pairs(planterInfo.planters) do
-											if
-												not (
-													not allowedplanters[k]
-													or not (not findPlanter(k) and inventory.planters[k])
-												)
-											then
-												local growth = planter.GrowthFields[candidateField] or 0
-
-												if bestGrowth < growth then
-													bestGrowth = growth
-													bestPlanter = k
-													bestField = candidateField
-												end
-											end
-										end
-									end
-								end
-							end
-						end
-					else
-						for k in pairs(availableFields) do
-							local growth = planterInfo.planters[planterName].GrowthFields[k] or 0
-
-							if bestGrowth < growth then
-								local occupied = nil
-
-								for _, planter in ipairs(tracked.planters) do
-									if planter.field == k then
-										occupied = true
-										break
-									end
-								end
-
-								if not occupied then
-									bestGrowth = growth
-									bestPlanter = planterName
-									bestField = k
-								end
-							end
-						end
-					end
-
-					return bestPlanter, bestField
-				end
-
-				planterRewards = __ratlas_require(64)({
-					cfg = function()
-						return cfg
+				farmStep, walkPattern, farmFor = __ratlas_require(93)({
+					cfg = live.cfg,
+					collectTarget = function()
+						return collectTarget
 					end,
-					tracked = function()
-						return tracked
+					farmStep = function()
+						return farmStep
 					end,
-					inventory = function()
-						return inventory
+					nextMoveTime = function()
+						return nextMoveTime
 					end,
-					buffs = function()
-						return buffs
+					position = function()
+						return position
 					end,
-					gameApi = function()
-						return gameApi
+					vector = function()
+						return vector
 					end,
-					secureCall = function()
-						return secureCall
+					setNextMoveTime = function(value)
+						nextMoveTime = value
 					end,
+					RunService = RunService,
+					distanceTo = distanceTo,
+					getHumanoid = getHumanoid,
+					getRootPart = getRootPart,
+					patterns = patterns,
+					questTasks = questTasks,
+					randomFieldPosition = randomFieldPosition,
+					walkTo = walkTo,
+				})
+
+				setFacing = __ratlas_require(94)({
+					buffs = live.buffs,
+					cfg = live.cfg,
+					position = function()
+						return position
+					end,
+					state = live.state,
+					tracked = live.tracked,
+					RunService = RunService,
+					UserInputService = UserInputService,
+					distanceTo = distanceTo,
+					getFieldAt = getFieldAt,
+					getRootPart = getRootPart,
+					input = input,
+					localPlayer = localPlayer,
+					threads = threads,
+				})
+
+				equipAccessory, equipCollector = __ratlas_require(95)({
+					gameApi = live.gameApi,
+					logger = live.logger,
+					handlers = function()
+						return handlers
+					end,
+					controls = controls,
+					reportStatus = reportStatus,
+					goTo = goTo,
+					locations = locations,
+					getHumanoid = getHumanoid,
+					localPlayer = localPlayer,
+				})
+
+				getAggroMobs = __ratlas_require(96)({
+					tracked = live.tracked,
+					position = function()
+						return position
+					end,
+					localPlayer = localPlayer,
+					RunService = RunService,
+					getFieldAt = getFieldAt,
+					getRootPart = getRootPart,
+					walkTo = walkTo,
+					disableJumpRequests = disableJumpRequests,
+					discord = discord,
+					farmFor = farmFor,
+				})
+
+				local harvestPlanter, plantMonthly, pickPlanterField
+				findPlanter, harvestPlanter, plantMonthly, pickPlanterField =
+					__ratlas_require(97)({
+						availableFields = function()
+							return availableFields
+						end,
+						cfg = live.cfg,
+						findPlanter = function()
+							return findPlanter
+						end,
+						gameApi = live.gameApi,
+						inventory = live.inventory,
+						logger = live.logger,
+						position = function()
+							return position
+						end,
+						secureCall = live.secureCall,
+						tracked = live.tracked,
+						ReplicatedStorage = ReplicatedStorage,
+						RunService = RunService,
+						discord = discord,
+						farmFor = farmFor,
+						goToField = goToField,
+						input = input,
+						planterInfo = planterInfo,
+						reportStatus = reportStatus,
+						setField = setField,
+						walkTo = walkTo,
+					})
+
+				planterRewards = __ratlas_require(98)({
+					cfg = live.cfg,
+					tracked = live.tracked,
+					inventory = live.inventory,
+					buffs = live.buffs,
+					gameApi = live.gameApi,
+					secureCall = live.secureCall,
 					ui = function()
 						return ui
 					end,
@@ -73234,62 +73469,34 @@ local function runRatlas(selectedConfigName, selectedConfig)
 					saveConfig = saveConfig,
 				})
 
-				useItems = __ratlas_require(65)({
-					buffs = function()
-						return buffs
-					end,
-					cache = function()
-						return cache
-					end,
-					cfg = function()
-						return cfg
-					end,
-					inventory = function()
-						return inventory
-					end,
-					logger = function()
-						return logger
-					end,
-					state = function()
-						return state
-					end,
+				useItems = __ratlas_require(99)({
+					buffs = live.buffs,
+					cache = live.cache,
+					cfg = live.cfg,
+					inventory = live.inventory,
+					logger = live.logger,
+					state = live.state,
 					saveConfig = saveConfig,
 				})
 
-				doAntChallenge = __ratlas_require(66)({
-					buffs = function()
-						return buffs
-					end,
-					cfg = function()
-						return cfg
-					end,
-					gameApi = function()
-						return gameApi
-					end,
-					inventory = function()
-						return inventory
-					end,
-					logger = function()
-						return logger
-					end,
+				doAntChallenge = __ratlas_require(100)({
+					buffs = live.buffs,
+					cfg = live.cfg,
+					gameApi = live.gameApi,
+					inventory = live.inventory,
+					logger = live.logger,
 					nextMoveTime = function()
 						return nextMoveTime
 					end,
 					position = function()
 						return position
 					end,
-					secureCall = function()
-						return secureCall
-					end,
-					state = function()
-						return state
-					end,
+					secureCall = live.secureCall,
+					state = live.state,
 					toyUse = function()
 						return toyUse
 					end,
-					tracked = function()
-						return tracked
-					end,
+					tracked = live.tracked,
 					setNextMoveTime = function(value)
 						nextMoveTime = value
 					end,
@@ -73312,195 +73519,29 @@ local function runRatlas(selectedConfigName, selectedConfig)
 					useItems = useItems,
 				})
 
-				windShrine = function(forcedItem, forcedAmount)
-					if not getTimer("Wind Shrine") then
-						local lastDonation = gameApi:Cache({ "SystemTimes", "WindShrine" })
-						if not (not lastDonation or not (workspace:GetServerTimeNow() - lastDonation < 3600)) then
-							setTimer("Wind Shrine", os.time() + (3600 - (workspace:GetServerTimeNow() - lastDonation)))
-							return
-						end
-					end
+				windShrine = __ratlas_require(101)({
+					cfg = live.cfg,
+					gameApi = live.gameApi,
+					inventory = live.inventory,
+					logger = live.logger,
+					secureCall = live.secureCall,
+					farmFor = farmFor,
+					getTimer = getTimer,
+					goTo = goTo,
+					reportStatus = reportStatus,
+					setTimer = setTimer,
+				})
 
-					local ok = not getTimer("Wind Shrine")
-
-					if not ok then
-						local now = os.time()
-						ok = getTimer("Wind Shrine") < now
-					end
-
-					if ok then
-						local donateItem = forcedItem
-						local shrineamount = forcedAmount
-						local eggType = nil
-
-						if not donateItem and cfg.combat.donatevials then
-							shrineamount = inventory:Get("Cloud Vial")
-
-							if not (not shrineamount or not (shrineamount >= 3)) then
-								donateItem = "Cloud Vial"
-							end
-						end
-
-						if not donateItem and cfg.toys.windshrine then
-							shrineamount = inventory:Get(cfg.toys.shrineitem)
-
-							if shrineamount then
-								donateItem = cfg.toys.shrineitem
-								shrineamount = cfg.toys.shrineamount
-							end
-						end
-
-						if not donateItem then
-							return
-						end
-
-						if not inventory.names then
-							local eggTypes = secureCall(gameApi.EggTypes)
-							inventory.names = {}
-
-							for k, eggInfo in pairs(eggTypes) do
-								inventory.names[k] = eggInfo.DisplayName
-
-								if eggInfo.DisplayName == donateItem then
-									eggType = k
-								end
-							end
-						else
-							for k, name in pairs(inventory.names) do
-								if name == donateItem then
-									eggType = k
-									break
-								end
-							end
-						end
-
-						if not eggType then
-							logger.warn("Failed to find egg type for", donateItem)
-							setTimer("Wind Shrine", os.time() + 60)
-							return
-						end
-
-						local position2 = workspace.NPCs["Wind Shrine"].Platform.Position
-						reportStatus(3)
-						logger.log("Donating x" .. shrineamount, donateItem)
-						goTo(position2 + Vector3.new(0, 10, 0), "Wind Shrine")
-						setTimer("Wind Shrine", os.time() + 3600)
-						gameApi:Event("WindShrineDonation", eggType, shrineamount)
-						task.wait(0.5)
-						gameApi:Event("WindShrineTrigger")
-						task.wait(0.5)
-
-						farmFor({
-							ignoreflower = true,
-							ignorefield = true,
-							ignoreprio = true,
-							origin = position2,
-							range = 50,
-							loot2 = true,
-							loot = true,
-						}, 20)
-					end
-				end
-
-				useBlender = function(recipe, count, speedUp, logPrefix, checkOnly)
-					local playerCache = gameApi:Cache()
-					local blenderState = playerCache.BlenderState
-
-					if blenderState then
-						local recipeInfo = secureCall(gameApi.Blender, blenderState.Recipe)
-						local floor = math.floor
-						local clamp = math.clamp
-						local baseElapsed = playerCache.PlaytimeAtLoad + (playerCache.OfflineProgressTime or 0)
-						local loadTime = playerCache.LoadTime
-						local startTime = blenderState.StartTime
-
-						if
-							not (
-								blenderState.Count
-								<= floor(
-									clamp(
-										(baseElapsed + (workspace:GetServerTimeNow() - loadTime) - startTime)
-											/ (blenderState.Count * recipeInfo.Time),
-										0,
-										1
-									) * blenderState.Count
-								)
-							)
-						then
-							local totalTime = blenderState.Count * recipeInfo.Time
-							local baseElapsed2 = playerCache.PlaytimeAtLoad + (playerCache.OfflineProgressTime or 0)
-							local loadTime2 = playerCache.LoadTime
-							local startTime2 = blenderState.StartTime
-							local remainingTime = totalTime
-								- (baseElapsed2 + (workspace:GetServerTimeNow() - loadTime2) - startTime2)
-							setTimer("Blender", os.time() + remainingTime)
-							return
-						end
-
-						logger.log("Claiming x" .. blenderState.Count, blenderState.Recipe, "from Blender")
-						goTo(workspace.Toys.Blender.Platform.Position, "Blender")
-						gameApi:Event("BlenderCommand", "StopOrder")
-						gameApi:CacheSet("BlenderState", nil)
-						task.wait(1)
-						error("return", 0)
-					end
-
-					if checkOnly then
-						return
-					end
-					local recipeInfo = secureCall(gameApi.Blender, recipe)
-					local requiredIngredients = {}
-					local missingIngredients = {}
-
-					for _, ingredient in ipairs(recipeInfo.Ingredients) do
-						table.insert(requiredIngredients, {
-							Category = ingredient.Category,
-							Type = ingredient.Type,
-							Amount = ingredient.Amount * count,
-						})
-					end
-
-					for _, requiredIngredient in ipairs(requiredIngredients) do
-						if not secureCall(gameApi.ItemPackages.PlayerHas, requiredIngredient, playerCache) then
-							table.insert(missingIngredients, requiredIngredient)
-						end
-					end
-
-					for _, missingIngredient in ipairs(missingIngredients) do
-						local missingAmount = missingIngredient.Amount - (playerCache.Eggs[missingIngredient.Type] or 0)
-
-						if cfg.toys.progblender then
-							logger.log(logPrefix, "Crafting x" .. count, recipe)
-							logger.log(logPrefix, "Missing x" .. missingAmount, missingIngredient.Type)
-						end
-
-						if locations.blender[missingIngredient.Type] then
-							useBlender(missingIngredient.Type, missingAmount, speedUp, logPrefix)
-						end
-
-						setTimer("Blender", os.time() + 15)
-						return
-					end
-
-					logger.log(logPrefix, "Crafting x" .. count, recipe)
-					goTo(workspace.Toys.Blender.Platform.Position, "Blender")
-					local BlenderCommand =
-						gameApi:Event("BlenderCommand", "PlaceOrder", { Recipe = recipe, Count = count })
-
-					if BlenderCommand then
-						local craftTime = recipeInfo.Time * count
-						setTimer("Blender", os.time() + craftTime)
-						gameApi:CacheSet("BlenderState", BlenderCommand)
-
-						if
-							not (
-								not speedUp or not inventory:Has({ Ticket = count / recipeInfo.AutoCompletePerTicket })
-							)
-						then
-							gameApi:Event("BlenderCommand", "SpeedUpOrder")
-						end
-					end
-				end
+				useBlender = __ratlas_require(102)({
+					cfg = live.cfg,
+					gameApi = live.gameApi,
+					inventory = live.inventory,
+					logger = live.logger,
+					secureCall = live.secureCall,
+					goTo = goTo,
+					locations = locations,
+					setTimer = setTimer,
+				})
 
 				local function nectarCondenser(label)
 					local selectedCount = 0
@@ -73582,12 +73623,8 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				}
 
 				local toyContext = {
-					buffs = function()
-						return buffs
-					end,
-					cfg = function()
-						return cfg
-					end,
+					buffs = live.buffs,
+					cfg = live.cfg,
 					equipAccessory = function()
 						return equipAccessory
 					end,
@@ -73597,9 +73634,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 					farmStep = function()
 						return farmStep
 					end,
-					gameApi = function()
-						return gameApi
-					end,
+					gameApi = live.gameApi,
 					goTo = function()
 						return goTo
 					end,
@@ -73609,42 +73644,30 @@ local function runRatlas(selectedConfigName, selectedConfig)
 					handlers = function()
 						return handlers
 					end,
-					inventory = function()
-						return inventory
-					end,
-					logger = function()
-						return logger
-					end,
+					inventory = live.inventory,
+					logger = live.logger,
 					memoryMatch = function()
 						return memoryMatch
 					end,
-					monsterSpawners = function()
-						return monsterSpawners
-					end,
+					monsterSpawners = live.monsterSpawners,
 					pickTarget = function()
 						return pickTarget
 					end,
 					reportStatus = function()
 						return reportStatus
 					end,
-					secureCall = function()
-						return secureCall
-					end,
+					secureCall = live.secureCall,
 					setField = function()
 						return setField
 					end,
-					state = function()
-						return state
-					end,
+					state = live.state,
 					tokenPriority = function()
 						return tokenPriority
 					end,
 					toyUse = function()
 						return toyUse
 					end,
-					tracked = function()
-						return tracked
-					end,
+					tracked = live.tracked,
 					useToyTimed = function()
 						return useToyTimed
 					end,
@@ -73668,146 +73691,40 @@ local function runRatlas(selectedConfigName, selectedConfig)
 					stickerPrinter = stickerPrinter,
 				}
 
-				__ratlas_require(67)(toyContext)
-				useDispensers = __ratlas_require(68)(toyContext)
+				__ratlas_require(103)(toyContext)
+				useDispensers = __ratlas_require(104)(toyContext)
 			end
 
 			do
-				local function instantConvert()
-					if cfg.convert.instantType["Honey Wreath"] then
-						if
-							not gameApi:IsRbcRoundRunning()
-							and not (
-								not toyUse:Do("Honey Wreath", true)
-								or not (
-									not cfg.convert.convertField
-									or not (
-										(not currentField or getFieldAt(getRootPart().Position) ~= currentField)
-										and not (distanceTo(workspace.Toys["Honey Wreath"].Platform.Position) < 20)
-									)
-								)
-							)
-						then
-							local v123 = toyUse:Do("Honey Wreath")
+				local instantConvert, getHiveBalloon
+				instantConvert, bagPercent, getHiveBalloon = __ratlas_require(105)({
+					cache = live.cache,
+					cfg = live.cfg,
+					currentField = live.currentField,
+					gameApi = live.gameApi,
+					inventory = live.inventory,
+					state = live.state,
+					toyUse = function()
+						return toyUse
+					end,
+					controls = controls,
+					distanceTo = distanceTo,
+					getFieldAt = getFieldAt,
+					getRootPart = getRootPart,
+					localPlayer = localPlayer,
+				})
 
-							if v123 ~= "error" then
-								if v123 then
-									return true
-								end
-							else
-								cfg.convert.instantType["Honey Wreath"] = nil
-								controls["Instant Convert Type"].Set(cfg.convert.instantType)
-							end
-						end
-					end
-
-					if
-						not cfg.convert.instantType["Micro Converter"]
-						or not currentField
-						or getFieldAt(getRootPart().Position) ~= currentField
-						or not inventory:Use("Micro-Converter", true)
-					then
-						if
-							not cfg.convert.instantType["Ticket Converters"]
-							or not inventory:Has({ Ticket = 1 })
-							or (
-									not toyUse:Do("Instant Converter", true)
-									or not (
-										(
-											not cfg.convert.convertField
-											or not (
-												(not currentField or getFieldAt(getRootPart().Position) ~= currentField)
-												and not (
-													distanceTo(workspace.Toys["Instant Converter"].Platform.Position)
-													< 20
-												)
-											)
-										) and toyUse:Do("Instant Converter")
-									)
-								)
-								and not (not not (state.bees >= 10) and not (not toyUse:Do("Instant Converter B", true) or not ((not cfg.convert.convertField or not ((not currentField or getFieldAt(
-									getRootPart().Position
-								) ~= currentField) and not (distanceTo(
-									workspace.Toys["Instant Converter B"].Platform.Position
-								) < 20))) and toyUse:Do("Instant Converter B"))) or not not (state.bees >= 25) and not (not toyUse:Do(
-									"Instant Converter C",
-									true
-								) or not ((not cfg.convert.convertField or not ((not currentField or getFieldAt(
-									getRootPart().Position
-								) ~= currentField) and not (distanceTo(
-									workspace.Toys["Instant Converter C"].Platform.Position
-								) < 20))) and toyUse:Do("Instant Converter C"))))
-						then
-							return
-						end
-						return true
-					end
-
-					cache.Materials.microconverter = os.time()
-					return true
-				end
-
-				bagPercent = function()
-					local bagFillPercent = localPlayer.CoreStats.Pollen.Value
-						/ localPlayer.CoreStats.Capacity.Value
-						* 100
-
-					if cfg.convert.waitBeforeConverting then
-						if not state.lastfullbag and cfg.convert.convertHoneyAt <= bagFillPercent then
-							state.lastfullbag = os.clock()
-						elseif bagFillPercent < cfg.convert.convertHoneyAt then
-							state.lastfullbag = nil
-						end
-					end
-
-					return bagFillPercent
-				end
-
-				local function getHiveBalloon()
-					for _, child in ipairs(workspace.Balloons.HiveBalloons:GetChildren()) do
-						local BalloonRoot = child:FindFirstChild("BalloonRoot")
-						if not BalloonRoot then
-							continue
-						end
-
-						if BalloonRoot.Position.X ~= localPlayer.SpawnPos.Value.Position.X then
-							continue
-						end
-						return true
-					end
-				end
-
-				shouldConvert, convertHoney = __ratlas_require(69)({
-					cfg = function()
-						return cfg
-					end,
-					cache = function()
-						return cache
-					end,
-					buffs = function()
-						return buffs
-					end,
-					currentField = function()
-						return currentField
-					end,
-					inventory = function()
-						return inventory
-					end,
-					state = function()
-						return state
-					end,
-					logger = function()
-						return logger
-					end,
-					tracked = function()
-						return tracked
-					end,
-					secureCall = function()
-						return secureCall
-					end,
-					gameApi = function()
-						return gameApi
-					end,
+				shouldConvert, convertHoney = __ratlas_require(106)({
+					cfg = live.cfg,
+					cache = live.cache,
+					buffs = live.buffs,
+					currentField = live.currentField,
+					inventory = live.inventory,
+					state = live.state,
+					logger = live.logger,
+					tracked = live.tracked,
+					secureCall = live.secureCall,
+					gameApi = live.gameApi,
 					localPlayer = localPlayer,
 					distanceTo = distanceTo,
 					getHumanoid = getHumanoid,
@@ -73829,149 +73746,38 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				})
 			end
 
-			local function findFirefly(recentlySeen)
-				local closestFirefly = nil
-
-				for k in pairs(tracked.fireflies) do
-					local seenClock = recentlySeen and recentlySeen[k]
-
-					if not seenClock or os.clock() - seenClock > 2 then
-						local BodyVelocity = k:FindFirstChild("BodyVelocity")
-
-						if not (not BodyVelocity or BodyVelocity.Velocity ~= Vector3.new(0, 0, 0)) then
-							local distance = distanceTo(k.Position)
-
-							if not closestFirefly or distance < closestFirefly.d then
-								closestFirefly = { d = distance, v = k }
-							end
-						end
-					end
-				end
-
-				return closestFirefly and closestFirefly.v
-			end
-
-			nightMemoryMatch = function()
-				if
-					not (
-						not cfg.toys.enabled
-						or not cfg.memorymatch.night
-						or not (not not (state.bees >= 30) and not not (localPlayer.CoreStats.Honey.Value > 5000000))
-					)
-				then
-					local ok = not getTimer("Night Memory Match")
-
-					if not ok then
-						local now = os.time()
-						ok = getTimer("Night Memory Match") < now
-					end
-
-					if not (not ok or not (cfg.vars.movement == "Tween" or getHumanoid().WalkSpeed < 50)) then
-						return
-					end
-				end
-
-				local firefly = findFirefly()
-
-				if firefly then
-					local field2 = getFieldAt(firefly.Position)
-
-					if not (not field2 or not availableFields[field2.Name]) then
-						local now = os.clock()
-						local seenFireflies = {}
-						reportStatus(3)
-						logger.log("Fireflies: Found in", field2.Name)
-						setField(field2.Name)
-
-						while
-							not (
-								not cfg.autofarm.farmfireflies
-								or not (
-									(Lighting.ClockTime >= 19 or not not (Lighting.ClockTime <= 5))
-									and os.clock() - now < 120
-								)
-							)
-						do
-							if not RunService.Heartbeat:Wait() then
-								break
-							end
-
-							local ok, result = pcall(function()
-								if
-									not cfg.convert.convertHoney and not cfg.convert.convertHiveBalloon
-									or not shouldConvert(true)
-								then
-									local v126 = nil
-
-									if firefly then
-										local field = getFieldAt(firefly.Position)
-
-										if not (not field or not availableFields[field.Name]) then
-											if field2.Name ~= field.Name then
-												logger.log("Fireflies: Found in", field.Name)
-											end
-
-											field2 = field
-											setField(field.Name)
-											goToField()
-
-											if cfg.combat.avoidmobs then
-												getAggroMobs()
-											end
-
-											walkTo(firefly.Position, true, 5)
-											now = os.clock()
-											seenFireflies[firefly] = now
-											firefly = findFirefly(seenFireflies)
-											v126 = true
-										end
-									end
-
-									if not v126 then
-										goToField()
-
-										if cfg.combat.avoidmobs then
-											getAggroMobs()
-										end
-
-										farmStep({ loot = true })
-										firefly = findFirefly(seenFireflies)
-									end
-								elseif shouldConvert() then
-									convertHoney()
-								end
-							end)
-
-							if
-								not ok
-								and not (result == "return" or string.find(result, "invalid key to 'next'", 1, true))
-							then
-								task.wait()
-								logger.warn(result)
-								task.wait(1)
-							end
-						end
-					end
-				end
-			end
+			farmFireflies = __ratlas_require(107)({
+				availableFields = function()
+					return availableFields
+				end,
+				cfg = live.cfg,
+				logger = live.logger,
+				state = live.state,
+				tracked = live.tracked,
+				Lighting = Lighting,
+				RunService = RunService,
+				convertHoney = convertHoney,
+				distanceTo = distanceTo,
+				farmStep = farmStep,
+				getAggroMobs = getAggroMobs,
+				getFieldAt = getFieldAt,
+				getHumanoid = getHumanoid,
+				getTimer = getTimer,
+				goToField = goToField,
+				localPlayer = localPlayer,
+				reportStatus = reportStatus,
+				setField = setField,
+				shouldConvert = shouldConvert,
+				walkTo = walkTo,
+			})
 		end
 
-		local findPuffshroom, farmPuffshroom = __ratlas_require(70)({
-			cfg = function()
-				return cfg
-			end,
-			tracked = function()
-				return tracked
-			end,
-			buffs = function()
-				return buffs
-			end,
-			logger = function()
-				return logger
-			end,
-			monsterSpawners = function()
-				return monsterSpawners
-			end,
+		local findPuffshroom, farmPuffshroom = __ratlas_require(108)({
+			cfg = live.cfg,
+			tracked = live.tracked,
+			buffs = live.buffs,
+			logger = live.logger,
+			monsterSpawners = live.monsterSpawners,
 			RunService = RunService,
 			availableFields = availableFields,
 			distanceTo = distanceTo,
@@ -73993,13 +73799,9 @@ local function runRatlas(selectedConfigName, selectedConfig)
 			farmFor = farmFor,
 		})
 
-		local destroyTotems = __ratlas_require(71)({
-			cfg = function()
-				return cfg
-			end,
-			tracked = function()
-				return tracked
-			end,
+		local destroyTotems = __ratlas_require(109)({
+			cfg = live.cfg,
+			tracked = live.tracked,
 			RunService = RunService,
 			availableFields = availableFields,
 			getFieldAt = getFieldAt,
@@ -74020,22 +73822,12 @@ local function runRatlas(selectedConfigName, selectedConfig)
 		local autofarmLoop
 
 		do
-			local findSprout, farmSprouts = __ratlas_require(72)({
-				cfg = function()
-					return cfg
-				end,
-				inventory = function()
-					return inventory
-				end,
-				logger = function()
-					return logger
-				end,
-				monsterSpawners = function()
-					return monsterSpawners
-				end,
-				tracked = function()
-					return tracked
-				end,
+			local findSprout, farmSprouts = __ratlas_require(110)({
+				cfg = live.cfg,
+				inventory = live.inventory,
+				logger = live.logger,
+				monsterSpawners = live.monsterSpawners,
+				tracked = live.tracked,
 				Lighting = Lighting,
 				RunService = RunService,
 				availableFields = availableFields,
@@ -74057,28 +73849,18 @@ local function runRatlas(selectedConfigName, selectedConfig)
 
 			local killCommando
 
-			killCommando = __ratlas_require(73)({
-				cfg = function()
-					return cfg
-				end,
-				logger = function()
-					return logger
-				end,
-				monsterSpawners = function()
-					return monsterSpawners
-				end,
+			killCommando = __ratlas_require(111)({
+				cfg = live.cfg,
+				logger = live.logger,
+				monsterSpawners = live.monsterSpawners,
 				position = function()
 					return position
 				end,
-				state = function()
-					return state
-				end,
+				state = live.state,
 				toyUse = function()
 					return toyUse
 				end,
-				tracked = function()
-					return tracked
-				end,
+				tracked = live.tracked,
 				vector = function()
 					return vector
 				end,
@@ -74105,22 +73887,14 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				useItems = useItems,
 			})
 
-			local killMondo = __ratlas_require(74)({
-				cfg = function()
-					return cfg
-				end,
-				currentField = function()
-					return currentField
-				end,
-				logger = function()
-					return logger
-				end,
+			local killMondo = __ratlas_require(112)({
+				cfg = live.cfg,
+				currentField = live.currentField,
+				logger = live.logger,
 				position = function()
 					return position
 				end,
-				tracked = function()
-					return tracked
-				end,
+				tracked = live.tracked,
 				vector = function()
 					return vector
 				end,
@@ -74140,127 +73914,43 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				useItems = useItems,
 			})
 
-			local function killStumpSnail(v127)
-				if
-					not (
-						(not cfg.puffshrooms.enabled or not findPuffshroom())
-						and (not cfg.sprouts.enabled or not findSprout())
-						and not mobCooldown(monsterSpawners.StumpSnail)
-					)
-				then
-					return
-				end
-				local stumpSnail = not v127
-					and cfg.combat.demonmask
-					and cfg.combat.dmwhitelist
-					and cfg.combat.dmwhitelist["Stump Snail"]
-
-				if stumpSnail then
-					if not localPlayer.Character:FindFirstChild("Demon Mask") then
-						equipAccessory("Demon Mask")
-					end
-				end
-
-				if
-					not stumpSnail
-					and not (
-						not cfg.convert.autoHoneyMask and not cfg.combat.demonmask
-						or not (cfg.vars.movement == "Tween" or cfg.convert.defaultMask ~= "Demon Mask")
-					)
-				then
-					if not localPlayer.Character:FindFirstChild(cfg.convert.defaultMask) then
-						equipAccessory(cfg.convert.defaultMask)
-					end
-				end
-
-				setField("Stump Field")
-				goToField()
-
-				if not state.stumpsnail or not state.stumpsnail.Parent or not state.stumpsnail.Parent.Parent then
-					for k in pairs(tracked.stumpsnail) do
-						local Target = k:FindFirstChild("Target")
-						if not (not Target or not Target.Value or Target.Value.Name ~= localPlayer.Name) then
-							state.stumpsnail = k.HumanoidRootPart
-							break
-						end
-					end
-				end
-
-				if not state.stumpsnail then
-					error("return", 0)
-				end
-
-				if not (not cfg.autofarm.autosprinkler or farmState.field == "Stump Field") then
-					farmState:Handle()
-				end
-
-				local stumpSnail2 = cfg.combat.stingers
-					and cfg.combat.wlstingers
-					and cfg.combat.wlstingers["Stump Snail"]
-				local stumpSnail3 = cfg.combat.starsaw and cfg.combat.wlstarsaw and cfg.combat.wlstarsaw["Stump Snail"]
-
-				if not (not stumpSnail2 and not stumpSnail3) then
-					useItems({ Skip = true, Stingers = stumpSnail2, Starsaw = stumpSnail3 })
-				end
-
-				if cfg.face.shiftlock then
-					input:handleShiftLock(true)
-				end
-
-				farmStep({ avoid = { [state.stumpsnail.Position] = 25 }, skipoverlap = true })
-				error("return", 0)
-			end
+			local killStumpSnail = __ratlas_require(113)({
+				cfg = live.cfg,
+				monsterSpawners = live.monsterSpawners,
+				state = live.state,
+				tracked = live.tracked,
+				equipAccessory = equipAccessory,
+				farmState = farmState,
+				farmStep = farmStep,
+				findPuffshroom = findPuffshroom,
+				findSprout = findSprout,
+				goToField = goToField,
+				input = input,
+				localPlayer = localPlayer,
+				mobCooldown = mobCooldown,
+				setField = setField,
+				useItems = useItems,
+			})
 
 			local runCombatTasks, runMobTasks, runAutoQuest
 
 			do
-				local function v130(v131, v132, v133)
-					if v132 then
-						for k in pairs(tracked.clouds) do
-							local Plane = k:FindFirstChild("Plane")
-							if not Plane or not ((v132 - Plane.Position).magnitude < 10) then
-								continue
-							end
-							return true
-						end
-					end
+				local hasWindyBeeOrCloud = __ratlas_require(114)({
+					cfg = live.cfg,
+					tracked = live.tracked,
+					getFieldAt = getFieldAt,
+				})
 
-					if not v133 then
-						for k in pairs(tracked.windymob) do
-							local value = k.Level.Value
-							if
-								cfg.combat.windymin <= value
-								and value <= cfg.combat.windymax
-								and (not v131 or getFieldAt(k.HumanoidRootPart.Position) == v131)
-							then
-								return true
-							end
-						end
-					end
-				end
-
-				runCombatTasks = __ratlas_require(75)({
-					cfg = function()
-						return cfg
-					end,
-					tracked = function()
-						return tracked
-					end,
+				runCombatTasks = __ratlas_require(115)({
+					cfg = live.cfg,
+					tracked = live.tracked,
 					toyUse = function()
 						return toyUse
 					end,
-					logger = function()
-						return logger
-					end,
-					state = function()
-						return state
-					end,
-					monsterSpawners = function()
-						return monsterSpawners
-					end,
-					buffs = function()
-						return buffs
-					end,
+					logger = live.logger,
+					state = live.state,
+					monsterSpawners = live.monsterSpawners,
+					buffs = live.buffs,
 					vector = function()
 						return vector
 					end,
@@ -74284,7 +73974,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 					goTo = goTo,
 					setField = setField,
 					getFieldAt = getFieldAt,
-					v130 = v130,
+					hasWindyBeeOrCloud = hasWindyBeeOrCloud,
 					getRootPart = getRootPart,
 					useItems = useItems,
 					availableFields = availableFields,
@@ -74299,264 +73989,72 @@ local function runRatlas(selectedConfigName, selectedConfig)
 					tokenPriority = tokenPriority,
 				})
 
-				local function v131(v132, v133)
-					local spawner = monsterSpawners[v132]
-					local v135 = monsterSpawners[v133]
-					if not spawner or mobCooldown(spawner) then
-						return
-					end
-					local cactusField = spawner.Name == "WerewolfCave" and workspace.FlowerZones["Cactus Field"]
-						or getFieldAt(spawner.Position)
+				local fightFieldMobs = __ratlas_require(116)({
+					availableFields = function()
+						return availableFields
+					end,
+					currentField = live.currentField,
+					logger = live.logger,
+					monsterSpawners = live.monsterSpawners,
+					tracked = live.tracked,
+					RunService = RunService,
+					disableJumpRequests = disableJumpRequests,
+					discord = discord,
+					farmFor = farmFor,
+					getFieldAt = getFieldAt,
+					getRootPart = getRootPart,
+					goToField = goToField,
+					mobCooldown = mobCooldown,
+					reportStatus = reportStatus,
+					setField = setField,
+					setTimer = setTimer,
+					threads = threads,
+					walkTo = walkTo,
+				})
 
-					if not cactusField or not availableFields[cactusField.Name] then
-						logger.log("No field found for", cactusField.Name, "or field not unlocked")
-						monsterSpawners[spawner.Name] = nil
-
-						if v135 then
-							monsterSpawners[v135.Name] = nil
-						end
-
-						return
-					end
-
-					local v136 = {}
-					local v137 = 0
-					local v138 = 0
-					local v139 = string.find(spawner.Name, "ForestMantis") ~= nil
-					local now, v140, v141 = os.clock()
-					local v142 = {}
-
-					for _, v143 in ipairs({ spawner, v135 }) do
-						table.insert(v142, v143.MonsterType)
-						v138 += 1
-
-						threads:Add(v143.Name, function()
-							while tracked do
-								if not RunService.Heartbeat:Wait() then
-									break
-								end
-
-								if not v143.timer.Visible then
-									for k in pairs(tracked.mobs) do
-										if string.find(k.Name, v143.MonsterType) then
-											local HumanoidRootPart = k:FindFirstChild("HumanoidRootPart")
-
-											if HumanoidRootPart then
-												if
-													not v141
-													and getFieldAt(HumanoidRootPart.Position) == cactusField
-												then
-													v141 = true
-												end
-
-												v136[k] = HumanoidRootPart.Position
-											end
-										end
-									end
-								else
-									v137 += 1
-									break
-								end
-							end
-						end)
-					end
-
-					reportStatus(3)
-					setField(cactusField.Name)
-					logger.log("Killing", table.concat(v142, ", "))
-
-					while getFieldAt(getRootPart().Position) ~= currentField and os.clock() - now < 30 do
-						if not RunService.Heartbeat:Wait() then
-							break
-						end
-						local ok, result = pcall(goToField)
-
-						if not ok and result ~= "return" then
-							task.wait()
-							logger.warn(result)
-						end
-					end
-
-					local now2 = os.clock()
-
-					while not v141 and os.clock() - now2 < 2 do
-						RunService.Heartbeat:Wait()
-					end
-
-					if not v141 then
-						setTimer(spawner.Name, os.time() + 300)
-						return
-					end
-					local exitTo = nil
-
-					while true do
-						if v137 ~= v138 and os.clock() - now2 < 30 then
-							if not RunService.Heartbeat:Wait() then
-								exitTo = 1
-								break
-							elseif getFieldAt(getRootPart().Position) == cactusField then
-								if v139 then
-									if not v140 or v140 == "left" then
-										walkTo(cactusField.Position - Vector3.new(0, 0, 15), true, 8)
-										v140 = "right"
-									else
-										walkTo(cactusField.Position + Vector3.new(0, 0, 15), true, 8)
-										v140 = "left"
-									end
-								end
-
-								task.wait(0.5)
-								disableJumpRequests()
-								task.wait(1)
-								continue
-							end
-
-							break
-						else
-							exitTo = 1
-							break
-						end
-					end
-
-					if exitTo ~= 1 then
-						return
-					end
-
-					for _, v143 in pairs({ spawner, v135 }) do
-						threads:Cancel(v143.Name .. "pos")
-						threads:Cancel(v143.Name .. "timer")
-					end
-
-					for _, v143 in pairs(v136) do
-						local stats = discord.stats
-						stats["Total Bug Kills"] = stats["Total Bug Kills"] + 1
-						farmFor({ ignoreprio = true, loot2 = true, loot = true, origin = v143, range = 25 }, 9)
-					end
-
-					return true
-				end
-
-				runMobTasks = __ratlas_require(76)(function()
+				runMobTasks = __ratlas_require(117)(function()
 					return cfg
 				end, function()
 					return state
-				end, findPuffshroom, findSprout, v131)
+				end, findPuffshroom, findSprout, fightFieldMobs)
 
-				questData = __ratlas_require(77)(function()
+				questData = __ratlas_require(118)(function()
 					return logger
 				end)
 
-				local function v132(label)
-					local v134 = 0
-					local dialog = gameGui.Dialog
-					local OnettWithStickers, imageLabel
-
-					if label ~= "Onett" then
-						OnettWithStickers = workspace.NPCs[label]
-						imageLabel = OnettWithStickers.Platform.AlertPos.AlertGui.ImageLabel
-					else
-						OnettWithStickers = workspace.NPCs:FindFirstChild("Onett With Stickers") or workspace.NPCs.Onett
-						imageLabel = OnettWithStickers.Platform.AlertPos.AlertGui.ImageLabel
-					end
-
-					if
-						imageLabel.ImageTransparency == 0
-						or not (label ~= "Polar Bear" or gameApi:Cache({ "NPCs", label }))
-					then
-						logger.log("Auto Quest: Claiming", label)
-						local exitTo = nil
-
-						while true do
-							if
-								not (v134 < 3)
-								or not (
-									imageLabel.ImageTransparency == 0
-									or not (label ~= "Polar Bear" or gameApi:Cache({ "NPCs", label }))
-								)
-							then
-								exitTo = 1
-								break
-							else
-								if not RunService.Heartbeat:Wait() then
-									exitTo = 1
-									break
-								else
-									v134 += 1
-									goTo(OnettWithStickers.Platform.Position, label)
-									secureCall(gameApi.NPCs, localPlayer, OnettWithStickers)
-									local now = os.clock()
-
-									while not dialog.Visible and os.clock() - now < 2 do
-										RunService.Heartbeat:Wait()
-									end
-
-									if dialog.Visible then
-										questData.data = nil
-										skipDialog(dialog, true)
-										task.wait(0.5)
-										continue
-									end
-								end
-
-								break
-							end
-						end
-
-						if exitTo ~= 1 then
-							logger.warn("Failed to open", label, "dialog")
-							return
-						end
-						questData.data = nil
-						questData.data2 = nil
-						questData.time = nil
-
-						if
-							v134 > 1
-							and (not cfg.webhook.enabled or not cfg.webhook.questdone2 or cfg.webhook.url == "")
-						then
-							local stats = discord.stats
-							stats["Quests Done"] = stats["Quests Done"] + 1
-						end
-					end
-				end
-
-				runAutoQuest = __ratlas_require(78)({
+				local claimNpcQuest = __ratlas_require(119)({
+					cfg = live.cfg,
+					gameApi = live.gameApi,
+					logger = live.logger,
 					questData = function()
 						return questData
 					end,
-					state = function()
-						return state
+					secureCall = live.secureCall,
+					RunService = RunService,
+					discord = discord,
+					gameGui = gameGui,
+					goTo = goTo,
+					localPlayer = localPlayer,
+					skipDialog = skipDialog,
+				})
+
+				runAutoQuest = __ratlas_require(120)({
+					questData = function()
+						return questData
 					end,
-					gameApi = function()
-						return gameApi
-					end,
-					cfg = function()
-						return cfg
-					end,
-					monsterSpawners = function()
-						return monsterSpawners
-					end,
-					secureCall = function()
-						return secureCall
-					end,
-					inventory = function()
-						return inventory
-					end,
-					logger = function()
-						return logger
-					end,
-					cache = function()
-						return cache
-					end,
+					state = live.state,
+					gameApi = live.gameApi,
+					cfg = live.cfg,
+					monsterSpawners = live.monsterSpawners,
+					secureCall = live.secureCall,
+					inventory = live.inventory,
+					logger = live.logger,
+					cache = live.cache,
 					toyUse = function()
 						return toyUse
 					end,
-					tracked = function()
-						return tracked
-					end,
-					buffs = function()
-						return buffs
-					end,
+					tracked = live.tracked,
+					buffs = live.buffs,
 					handlers = function()
 						return handlers
 					end,
@@ -74581,7 +74079,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 					goToField = goToField,
 					walkTo = walkTo,
 					getRootPart = getRootPart,
-					v132 = v132,
+					claimNpcQuest = claimNpcQuest,
 					farmPuffshroom = farmPuffshroom,
 					Lighting = Lighting,
 					getHumanoid = getHumanoid,
@@ -74594,19 +74092,11 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				})
 			end
 
-			local rbc = __ratlas_require(79)({
-				cfg = function()
-					return cfg
-				end,
-				currentField = function()
-					return currentField
-				end,
-				logger = function()
-					return logger
-				end,
-				tracked = function()
-					return tracked
-				end,
+			local rbc = __ratlas_require(121)({
+				cfg = live.cfg,
+				currentField = live.currentField,
+				logger = live.logger,
+				tracked = live.tracked,
 				ReplicatedStorage = ReplicatedStorage,
 				RunService = RunService,
 				availableFields = availableFields,
@@ -74632,43 +74122,23 @@ local function runRatlas(selectedConfigName, selectedConfig)
 
 			local rbcAmuletCheck
 
-			rbcAmuletCheck = __ratlas_require(80)({
-				cfg = function()
-					return cfg
-				end,
-				inventory = function()
-					return inventory
-				end,
+			rbcAmuletCheck = __ratlas_require(122)({
+				cfg = live.cfg,
+				inventory = live.inventory,
 				toyUse = function()
 					return toyUse
 				end,
-				buffs = function()
-					return buffs
-				end,
-				tracked = function()
-					return tracked
-				end,
-				gameApi = function()
-					return gameApi
-				end,
-				state = function()
-					return state
-				end,
-				logger = function()
-					return logger
-				end,
+				buffs = live.buffs,
+				tracked = live.tracked,
+				gameApi = live.gameApi,
+				state = live.state,
+				logger = live.logger,
 				ui = function()
 					return ui
 				end,
-				monsterSpawners = function()
-					return monsterSpawners
-				end,
-				secureCall = function()
-					return secureCall
-				end,
-				currentField = function()
-					return currentField
-				end,
+				monsterSpawners = live.monsterSpawners,
+				secureCall = live.secureCall,
+				currentField = live.currentField,
 				rbc = rbc,
 				findMatch = findMatch,
 				RunService = RunService,
@@ -74702,7 +74172,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				ReplicatedStorage = ReplicatedStorage,
 				runCombatTasks = runCombatTasks,
 				farmPuffshroom = farmPuffshroom,
-				nightMemoryMatch = nightMemoryMatch,
+				farmFireflies = farmFireflies,
 				farmSprouts = farmSprouts,
 				runMobTasks = runMobTasks,
 				planterRewards = planterRewards,
@@ -74711,192 +74181,44 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				skipDialog = skipDialog,
 			})
 
-			local function findPartyMob(targetField)
-				local partyMobTrackers = {
-					["Party Cogmower"] = "partycog",
-					["Party Cogturret"] = "partycogturret",
-					["Party Mechsquito"] = "partymech",
-					["Party Mega Mechsquito"] = "partymegamech",
-				}
-
-				local closestMob = nil
-
-				for _, mobName in ipairs({
-					"Party Cogmower",
-					"Party Cogturret",
-					"Party Mechsquito",
-					"Party Mega Mechsquito",
-				}) do
-					if not cfg.beesmas.partymobsbl2 or not cfg.beesmas.partymobsbl2[mobName] then
-						for k in pairs(tracked[partyMobTrackers[mobName]]) do
-							local Body = k:FindFirstChild("Body")
-
-							if Body then
-								local field = getFieldAt(Body.Position)
-
-								if
-									not (
-										not field
-										or not (
-											not targetField and availableFields[field.Name]
-											or field.Name == targetField
-										)
-									)
-								then
-									local distance = distanceTo(Body.Position)
-
-									if not closestMob or distance < closestMob.d then
-										closestMob = { name = mobName, d = distance, v = Body, field = field.Name }
-									end
-								end
-							end
-						end
-
-						if not closestMob then
-							continue
-						end
-						return closestMob
-					end
-				end
-			end
-
-			local doRoboParty
-
-			doRoboParty = function()
-				local partyMob = findPartyMob()
-
-				if partyMob then
-					if
-						not (
-							not cfg.combat.demonmask
-							or not cfg.combat.dmwhitelist
-							or not cfg.combat.dmwhitelist["Robo Party"]
-						)
-					then
-						if not localPlayer.Character:FindFirstChild("Demon Mask") then
-							equipAccessory("Demon Mask")
-						end
-					end
-
-					local now = os.clock()
-					local field = partyMob.field
-					local name = partyMob.name
-					logger.log("Robo Party: Killing", partyMob.name, "in", field)
-					reportStatus(3)
-					setField(field)
-
-					while os.clock() - now < 4 do
-						if not RunService.Heartbeat:Wait() then
-							break
-						end
-
-						if partyMob then
-							now = os.clock()
-						end
-
-						partyMob = findPartyMob(field)
-
-						if not (not partyMob or partyMob.name == name) then
-							logger.log("Robo Party: Killing", partyMob.name, "in", field)
-							name = partyMob.name
-						end
-
-						if field ~= "Mountain Top Field" or not tracked.mondo then
-							local avoidMap = {}
-							goToField()
-
-							if not (not cfg.autofarm.autosprinkler or farmState.field == field) then
-								farmState:Handle()
-							end
-
-							for _, trackerKey in ipairs({ "partymech", "partycog", "partycogturret", "partymegamech" }) do
-								for k in pairs(tracked[trackerKey]) do
-									local Body = k:FindFirstChild("Body")
-
-									if Body then
-										avoidMap[Body.Position] = 20
-									end
-								end
-							end
-
-							local roboParty = cfg.combat.stingers
-								and cfg.combat.wlstingers
-								and cfg.combat.wlstingers["Robo Party"]
-							local roboParty2 = cfg.combat.starsaw
-								and cfg.combat.wlstarsaw
-								and cfg.combat.wlstarsaw["Robo Party"]
-
-							if not (not roboParty and not roboParty2) then
-								useItems({ Skip = true, Stingers = roboParty, Starsaw = roboParty2 })
-							end
-
-							farmStep({
-								loot = true,
-								avoid = avoidMap,
-								origin = partyMob and partyMob.v.Position or nil,
-								range = partyMob and 34 or nil,
-							})
-						else
-							killMondo(true, true)
-						end
-					end
-
-					error("return", 0)
-				end
-
-				if not (not cfg.beesmas.partyspawn or not toyUse:Do("Robo Party Cake", true)) then
-					if
-						not (
-							not cfg.combat.demonmask
-							or not cfg.combat.dmwhitelist
-							or not cfg.combat.dmwhitelist["Robo Party"]
-						)
-					then
-						if not localPlayer.Character:FindFirstChild("Demon Mask") then
-							equipAccessory("Demon Mask")
-						end
-					end
-
-					if toyUse:Do("Robo Party Cake") then
-						local now = os.clock()
-
-						while not findPartyMob() and os.clock() - now < 8 do
-							RunService.Heartbeat:Wait()
-						end
-
-						doRoboParty()
-					end
-				end
-			end
-
-			remoteData = __ratlas_require(81)({
-				cfg = function()
-					return cfg
+			local doRoboParty = __ratlas_require(123)({
+				availableFields = function()
+					return availableFields
 				end,
-				gameApi = function()
-					return gameApi
+				cfg = live.cfg,
+				logger = live.logger,
+				toyUse = function()
+					return toyUse
 				end,
+				tracked = live.tracked,
+				RunService = RunService,
+				distanceTo = distanceTo,
+				equipAccessory = equipAccessory,
+				farmState = farmState,
+				farmStep = farmStep,
+				getFieldAt = getFieldAt,
+				goToField = goToField,
+				killMondo = killMondo,
+				localPlayer = localPlayer,
+				reportStatus = reportStatus,
+				setField = setField,
+				useItems = useItems,
+			})
+
+			remoteData = __ratlas_require(124)({
+				cfg = live.cfg,
+				gameApi = live.gameApi,
 				handlers = function()
 					return handlers
 				end,
-				inventory = function()
-					return inventory
-				end,
-				logger = function()
-					return logger
-				end,
-				monsterSpawners = function()
-					return monsterSpawners
-				end,
+				inventory = live.inventory,
+				logger = live.logger,
+				monsterSpawners = live.monsterSpawners,
 				remoteData = function()
 					return remoteData
 				end,
-				secureCall = function()
-					return secureCall
-				end,
-				state = function()
-					return state
-				end,
+				secureCall = live.secureCall,
+				state = live.state,
 				ReplicatedStorage = ReplicatedStorage,
 				RunService = RunService,
 				availableFields = availableFields,
@@ -74918,49 +74240,31 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				useBlender = useBlender,
 			})
 
-			local runFarmTasks = __ratlas_require(85)({
-				cfg = function()
-					return cfg
-				end,
-				state = function()
-					return state
-				end,
-				tracked = function()
-					return tracked
-				end,
+			local runFarmTasks = __ratlas_require(128)({
+				cfg = live.cfg,
+				state = live.state,
+				tracked = live.tracked,
 				position = function()
 					return position
 				end,
-				gameApi = function()
-					return gameApi
-				end,
+				gameApi = live.gameApi,
 				currentFieldName = function()
 					return currentFieldName
 				end,
-				buffs = function()
-					return buffs
-				end,
+				buffs = live.buffs,
 				toyUse = function()
 					return toyUse
 				end,
-				secureCall = function()
-					return secureCall
-				end,
-				logger = function()
-					return logger
-				end,
+				secureCall = live.secureCall,
+				logger = live.logger,
 				remoteData = function()
 					return remoteData
 				end,
 				vector = function()
 					return vector
 				end,
-				monsterSpawners = function()
-					return monsterSpawners
-				end,
-				currentField = function()
-					return currentField
-				end,
+				monsterSpawners = live.monsterSpawners,
+				currentField = live.currentField,
 				ui = function()
 					return ui
 				end,
@@ -74986,7 +74290,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 					return collectObject
 				end,
 				farmPuffshroom = farmPuffshroom,
-				nightMemoryMatch = nightMemoryMatch,
+				farmFireflies = farmFireflies,
 				farmSprouts = farmSprouts,
 				runMobTasks = runMobTasks,
 				planterRewards = planterRewards,
@@ -75166,7 +74470,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 			end
 		end)
 
-		__ratlas_require(86)(
+		__ratlas_require(129)(
 			controls,
 			threads,
 			localPlayer,
@@ -75190,82 +74494,30 @@ local function runRatlas(selectedConfigName, selectedConfig)
 
 		logger.log("Started")
 
-		if not isfolder("atlas") then
-			makefolder("atlas")
-		end
-
-		writefile("atlas/default.json", HttpService:JSONEncode(cfg))
-
-		if selectedConfig then
-			state.config = selectedConfigName
-			mergeTable(cfg, selectedConfig)
-		elseif isfile("atlas-" .. localPlayer.Name .. ".json") then
-			local lastConfigName = readfile("atlas-" .. localPlayer.Name .. ".json")
-
-			if isfile("atlas/" .. lastConfigName) then
-				local ok, result = pcall(HttpService.JSONDecode, HttpService, readfile("atlas/" .. lastConfigName))
-
-				if not ok then
-					warn(result)
-					ui.Notify("Config Error", "Failed to load config")
-				else
-					state.config = string.gsub(lastConfigName, "%.json$", "")
-					mergeTable(cfg, result)
-				end
-			end
-		end
-
-		if not state.config then
-			state.config = "Preset 1"
-
-			if not isfile("atlas/Preset 1.json") then
-				saveConfig()
-			else
-				local ok, result = pcall(HttpService.JSONDecode, HttpService, readfile("atlas/Preset 1.json"))
-
-				if not ok then
-					warn(result)
-					ui.Notify("Config Error", "Failed to load config")
-				else
-					mergeTable(cfg, result)
-				end
-			end
-		end
-
-		if isfile("atlascache-" .. localPlayer.Name .. ".json") then
-			local ok, result =
-				pcall(HttpService.JSONDecode, HttpService, readfile("atlascache-" .. localPlayer.Name .. ".json"))
-
-			if not ok then
-				warn(result)
-				ui.Notify("Timers Error", "Failed to load timers")
-			else
-				cache = result
-				cache.WealthClock = nil
-			end
-		end
-
-		if isfile("atlasplanters-" .. localPlayer.Name .. ".json") then
-			local ok, timers =
-				pcall(HttpService.JSONDecode, HttpService, readfile("atlasplanters-" .. localPlayer.Name .. ".json"))
-
-			if not ok then
-				warn(timers)
-				ui.Notify("Timers Error", "Failed to load planter monthly timers")
-			else
-				planterInfo.timers = timers
-			end
-		end
-
-		cfg.vars.movement = "Walk"
-		cfg.combat.crabmethod = "Walk"
-		cfg.combat.commandomethod = "Walk"
+		__ratlas_require(130)({
+			cfg = live.cfg,
+			state = live.state,
+			ui = function()
+				return ui
+			end,
+			setCache = function(value)
+				cache = value
+			end,
+			selectedConfig = selectedConfig,
+			selectedConfigName = selectedConfigName,
+			HttpService = HttpService,
+			localPlayer = localPlayer,
+			mergeTable = mergeTable,
+			planterInfo = planterInfo,
+			saveConfig = saveConfig,
+		})
 
 		local setupAttempts = 0
 
 		while
 			not (
-				not (setupAttempts < 5) or not (not pcall(gameApi.SetupSecureCall) or not pcall(gameApi.Setup, gameApi))
+				not (setupAttempts < 5)
+				or not (not pcall(gameApi.SetupSecureCall) or not pcall(gameApi.Setup, gameApi))
 			)
 		do
 			task.wait(0.1)
@@ -75350,25 +74602,15 @@ local function runRatlas(selectedConfigName, selectedConfig)
 						return
 					end
 					updateAvailableFields()
-					__ratlas_require(87)({
-						cfg = function()
-							return cfg
-						end,
-						state = function()
-							return state
-						end,
-						tracked = function()
-							return tracked
-						end,
-						gameApi = function()
-							return gameApi
-						end,
+					__ratlas_require(131)({
+						cfg = live.cfg,
+						state = live.state,
+						tracked = live.tracked,
+						gameApi = live.gameApi,
 						ui = function()
 							return ui
 						end,
-						secureCall = function()
-							return secureCall
-						end,
+						secureCall = live.secureCall,
 						HttpService = HttpService,
 						RunService = RunService,
 						autofarmLoop = autofarmLoop,
@@ -75393,79 +74635,53 @@ local function runRatlas(selectedConfigName, selectedConfig)
 						watchStations = watchStations,
 					})
 
-					__ratlas_require(88)({
+					__ratlas_require(132)({
 						controls = controls,
 						threads = threads,
 						mobCooldown = mobCooldown,
 						watchNpcBees = watchNpcBees,
 						watchClouds = watchClouds,
 						watchRbcMobs = watchRbcMobs,
-						state = function()
-							return state
-						end,
-						tracked = function()
-							return tracked
-						end,
-						monsterSpawners = function()
-							return monsterSpawners
-						end,
+						state = live.state,
+						tracked = live.tracked,
+						monsterSpawners = live.monsterSpawners,
 					})
 
-					__ratlas_require(89)({
+					__ratlas_require(133)({
 						controls = controls,
-						state = function()
-							return state
-						end,
+						state = live.state,
 						watchFlowers = watchFlowers,
 						watchDupedTokens = watchDupedTokens,
 						watchAlerts = watchAlerts,
 					})
 
-					__ratlas_require(90)({
+					__ratlas_require(134)({
 						controls = controls,
-						cfg = function()
-							return cfg
-						end,
-						tracked = function()
-							return tracked
-						end,
-						logger = function()
-							return logger
-						end,
+						cfg = live.cfg,
+						tracked = live.tracked,
+						logger = live.logger,
 						threads = threads,
 						planterInfo = planterInfo,
 						availableFields = availableFields,
 						planterTimeLeft = planterTimeLeft,
 					})
 
-					__ratlas_require(91)({
-						cfg = function()
-							return cfg
-						end,
-						state = function()
-							return state
-						end,
-						tracked = function()
-							return tracked
-						end,
-						gameApi = function()
-							return gameApi
-						end,
+					__ratlas_require(135)({
+						cfg = live.cfg,
+						state = live.state,
+						tracked = live.tracked,
+						gameApi = live.gameApi,
 						ui = function()
 							return ui
 						end,
-						inventory = function()
-							return inventory
-						end,
+						inventory = live.inventory,
 						toyUse = function()
 							return toyUse
 						end,
 						remoteData = function()
 							return remoteData
 						end,
-						secureCall = function()
-							return secureCall
-						end,
+						secureCall = live.secureCall,
 						setCache = function(value)
 							cache = value
 						end,
@@ -75488,13 +74704,9 @@ local function runRatlas(selectedConfigName, selectedConfig)
 						watchAlerts = watchAlerts,
 					})
 
-					__ratlas_require(92)({
-						cfg = function()
-							return cfg
-						end,
-						state = function()
-							return state
-						end,
+					__ratlas_require(136)({
+						cfg = live.cfg,
+						state = live.state,
 						ui = function()
 							return ui
 						end,
@@ -75503,25 +74715,15 @@ local function runRatlas(selectedConfigName, selectedConfig)
 						watchLocalFX = watchLocalFX,
 					})
 
-					__ratlas_require(93)({
-						cfg = function()
-							return cfg
-						end,
-						inventory = function()
-							return inventory
-						end,
-						state = function()
-							return state
-						end,
+					__ratlas_require(137)({
+						cfg = live.cfg,
+						inventory = live.inventory,
+						state = live.state,
 						ui = function()
 							return ui
 						end,
-						gameApi = function()
-							return gameApi
-						end,
-						secureCall = function()
-							return secureCall
-						end,
+						gameApi = live.gameApi,
+						secureCall = live.secureCall,
 						controls = controls,
 						discord = discord,
 						threads = threads,
@@ -75534,13 +74736,9 @@ local function runRatlas(selectedConfigName, selectedConfig)
 						end,
 					})
 
-					__ratlas_require(94)({
-						cfg = function()
-							return cfg
-						end,
-						state = function()
-							return state
-						end,
+					__ratlas_require(138)({
+						cfg = live.cfg,
+						state = live.state,
 						ui = function()
 							return ui
 						end,
@@ -75560,25 +74758,15 @@ local function runRatlas(selectedConfigName, selectedConfig)
 						getUrl = getUrl,
 					})
 
-					__ratlas_require(95)({
-						cfg = function()
-							return cfg
-						end,
-						state = function()
-							return state
-						end,
-						tracked = function()
-							return tracked
-						end,
+					__ratlas_require(139)({
+						cfg = live.cfg,
+						state = live.state,
+						tracked = live.tracked,
 						ui = function()
 							return ui
 						end,
-						logger = function()
-							return logger
-						end,
-						gameApi = function()
-							return gameApi
-						end,
+						logger = live.logger,
+						gameApi = live.gameApi,
 						pathNodes = function()
 							return pathNodes
 						end,

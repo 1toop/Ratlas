@@ -837,7 +837,7 @@ return function(context)
 							(
 								field2.Name ~= "Coconut Field"
 								or context.mobCooldown(context.monsterSpawners().CoconutCrab)
-							) and context.v130(field2, k.Position)
+							) and context.hasWindyBeeOrCloud(field2, k.Position)
 						)
 					)
 				then
@@ -851,7 +851,7 @@ return function(context)
 					local exitTo3 = nil
 
 					while true do
-						if not context.v130(nil, k.Position, true) then
+						if not context.hasWindyBeeOrCloud(nil, k.Position, true) then
 							exitTo3 = 1
 							break
 						else
@@ -912,7 +912,7 @@ return function(context)
 						return
 					end
 
-					if context.v130(field2) then
+					if context.hasWindyBeeOrCloud(field2) then
 						context.threads:Cancel("windyfield")
 
 						context.threads:Add("windyfield", function()
@@ -927,7 +927,7 @@ return function(context)
 									v133 = 0
 
 									while not field and v133 < 25 do
-										if not context.v130() then
+										if not context.hasWindyBeeOrCloud() then
 											field2 = nil
 											return
 										end
@@ -956,7 +956,7 @@ return function(context)
 									end
 
 									if field.Name ~= field2.Name then
-										if not context.v130(field) then
+										if not context.hasWindyBeeOrCloud(field) then
 											break
 										end
 										context.logger().log("Windy Bee: Found in", field.Name)

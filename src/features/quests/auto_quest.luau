@@ -31,7 +31,7 @@ return function(context)
 							)
 						)
 					then
-						context.v132(k)
+						context.claimNpcQuest(k)
 					end
 				else
 					if not context.questData().beebear then
@@ -46,7 +46,7 @@ return function(context)
 					if not context.questData().beebear then
 						context.cfg().autoquest.claim2[k] = nil
 					else
-						context.v132(context.questData().beebear)
+						context.claimNpcQuest(context.questData().beebear)
 					end
 				end
 			end

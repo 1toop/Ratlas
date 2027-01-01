@@ -1318,7 +1318,7 @@ return function(context)
 						or not (context.Lighting.ClockTime >= 19 or not not (context.Lighting.ClockTime <= 5))
 					)
 				then
-					context.nightMemoryMatch()
+					context.farmFireflies()
 				end
 
 				if context.cfg().sprouts.enabled then
