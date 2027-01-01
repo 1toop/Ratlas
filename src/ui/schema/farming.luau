@@ -1,6 +1,15 @@
 return function(context)
 	local patternFolder, faceFolder, Puffshrooms, followFolder, Badges
 
+	local function watchBubbles(enabled)
+		if enabled and isfunctionhooked and hookfunction and newcclosure and restorefunction then
+			local ok, err = pcall(context.watchLocalFX)
+			if not ok then
+				context.ui().Notify("Bubble tracking", "Failed to track bubble time:\n" .. tostring(err))
+			end
+		end
+	end
+
 	do
 		local farming = context.controls.farming
 		local Farming = farming.AddFolder("Farming")
@@ -100,7 +109,7 @@ return function(context)
 		Farming.Toggle(true)
 		context.controls.Farming = Farming
 		farmFolder.AddButton("Farming Priorities", context.ui().FarmPrioritiesModal, 150)
-		farmFolder.AddSwitch("Auto Pop Star", nil, "autofarm", "autopopstar")
+		farmFolder.AddSwitch("Auto Pop Star", watchBubbles, "autofarm", "autopopstar")
 
 		farmFolder.AddSwitch("Auto Scorching Star", function(n)
 			context.watchFlames(n)
@@ -128,7 +137,7 @@ return function(context)
 
 		farmFolder.AddButton("Configure Lobs", context.ui().LobPrioritiesModal, 120)
 
-		farmFolder.AddSwitch("Farm Bubbles", nil, "autofarm", "farmbubbles")
+		farmFolder.AddSwitch("Farm Bubbles", watchBubbles, "autofarm", "farmbubbles")
 		farmFolder.AddSwitch("Farm Coconuts", nil, "autofarm", "farmcoconuts")
 		farmFolder.AddSwitch(
 			"Farm Combo Coconuts",

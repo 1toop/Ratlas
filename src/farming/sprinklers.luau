@@ -1,26 +1,34 @@
 return function(farmState, context)
-	context.connections:Add(
-		"died",
-		context.getHumanoid().Died:Connect(function()
-			farmState.field = nil
-		end)
-	)
+	local function clearSprinklers()
+		farmState.field = nil
+		farmState.puffshroom = nil
+	end
+
+	context.connections:Add("died", context.getHumanoid().Died:Connect(clearSprinklers))
 
 	context.connections:Add(
 		"char",
 		context.localPlayer.CharacterAdded:Connect(function()
+			clearSprinklers()
 			context.setThreadCount(context.threadCount() + 1)
 
-			context.connections:Add(
-				context.threadCount(),
-				context.getHumanoid().Died:Connect(function()
-					farmState.field = nil
-				end)
-			)
+			context.connections:Add(context.threadCount(), context.getHumanoid().Died:Connect(clearSprinklers))
 		end)
 	)
 
 	farmState.Place = function(farm, positions, sprinklerName)
+		farm.field = nil
+		farm.puffshroom = nil
+		local field = context.currentField()
+		local humanoid = context.getHumanoid()
+
+		local function onField()
+			return field
+				and humanoid.Health > 0
+				and context.currentField() == field
+				and context.getFieldAt(context.getRootPart().Position) == field
+		end
+
 		if sprinklerName then
 			for k in pairs(context.tracked().sprinklers) do
 				if
@@ -36,9 +44,8 @@ return function(farmState, context)
 		end
 
 		for i, spot in ipairs(positions) do
-			if context.getFieldAt(context.getRootPart().Position) ~= context.currentField() then
-				farm.field = nil
-				return
+			if not onField() then
+				return false
 			end
 			local ok = nil
 
@@ -58,19 +65,27 @@ return function(farmState, context)
 				task.wait(0.1)
 			end
 
+			if not onField() then
+				return false
+			end
+
 			context.gameApi():Event("PlayerActivesCommand", { Name = "Sprinkler Builder" })
 
 			if #positions > 1 and i < #positions then
 				task.wait(0.8)
 			end
 		end
+
+		return not not onField()
 	end
 
 	farmState.Handle = function(farm)
+		farm.puffshroom = nil
 		local EquippedSprinkler = context.gameApi():Cache("EquippedSprinkler")
+		local placed = nil
 
 		if EquippedSprinkler == "The Supreme Saturator" or EquippedSprinkler == "Basic Sprinkler" then
-			farm:Place({
+			placed = farm:Place({
 				context.cfg().autofarm.sprinklerpos == "Top"
 						and context.position() + Vector3.new(0, 0, -context.vector().Z / 4)
 					or context.cfg().autofarm.sprinklerpos == "Bottom" and context.position() + Vector3.new(
@@ -87,7 +102,7 @@ return function(farmState, context)
 			local spotB = context.position() + Vector3.new(12, 0, 12)
 			spots[1] = spotA
 			spots[2] = spotB
-			place(farm, spots, EquippedSprinkler)
+			placed = place(farm, spots, EquippedSprinkler)
 		elseif EquippedSprinkler ~= "Golden Gushers" then
 			if EquippedSprinkler == "Diamond Drenchers" then
 				local place = farm.Place
@@ -100,7 +115,7 @@ return function(farmState, context)
 				spots[2] = spotB
 				spots[3] = spotC
 				spots[4] = spotD
-				place(farm, spots, EquippedSprinkler)
+				placed = place(farm, spots, EquippedSprinkler)
 			end
 		else
 			local place = farm.Place
@@ -111,9 +126,11 @@ return function(farmState, context)
 			spots[1] = spotA
 			spots[2] = spotB
 			spots[3] = spotC
-			place(farm, spots, EquippedSprinkler)
+			placed = place(farm, spots, EquippedSprinkler)
 		end
 
-		farm.field = context.currentFieldName()
+		if placed then
+			farm.field = context.currentFieldName()
+		end
 	end
 end

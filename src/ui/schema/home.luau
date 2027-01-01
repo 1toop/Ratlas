@@ -8,7 +8,8 @@ return function(
 	stopMovement,
 	getState,
 	getConfig,
-	getUi
+	getUi,
+	getHoneyStats
 )
 	do
 		local Home = controls.home.AddFolder("Home")
@@ -17,16 +18,16 @@ return function(
 		Home.AddHorizontalAlignment()
 		local sessionHoneyLabel = Home.AddLabel("Session Honey: 0?")
 		local honeyPerHourLabel = Home.AddLabel("Honey per Hour: 0?")
+		local honeyLastHourLabel = Home.AddLabel("Honey Last Hour: 0?")
 
 		threads:Add("Stats", function()
 			while task.wait(1) do
-				local n = os.clock() - getState().start
-				local P = localPlayer.CoreStats.Honey.Value - getState().honeyatstart
-				local H = P / n * 3600
-				uptimeLabel.Text = "Uptime: " .. formatTime(n)
+				local stats = getHoneyStats().snapshot(os.clock())
+				uptimeLabel.Text = "Uptime: " .. formatTime(stats.elapsed)
 				serverUptimeLabel.Text = "Server Uptime: " .. formatTime(workspace.ServerTime.Value)
-				sessionHoneyLabel.Text = "Session Honey: " .. formatNumber(P)
-				honeyPerHourLabel.Text = "Honey per Hour: " .. formatNumber(H)
+				sessionHoneyLabel.Text = "Session Honey: " .. formatNumber(stats.sessionGain)
+				honeyPerHourLabel.Text = "Honey per Hour: " .. formatNumber(stats.perHour)
+				honeyLastHourLabel.Text = "Honey Last Hour: " .. formatNumber(stats.lastHour)
 			end
 		end)
 

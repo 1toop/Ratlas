@@ -70,15 +70,7 @@ return function(context)
 		if not context.cfg().webhook.enabled or context.cfg().webhook.url == "" or context.state().disconnect then
 			return
 		end
-		local start = context.state().start
-		local uptime = os.clock() - start
-
-		if uptime == 0 then
-			uptime = 1
-		end
-
-		local number2 = context.localPlayer.CoreStats.Honey.Value - context.state().honeyatstart
-		local number3 = number2 / uptime * 3600
+		local honeyStats = context.honeyStats().snapshot(os.clock())
 
 		local statsPayload = {
 			honey = math.floor(context.localPlayer.CoreStats.Honey.Value),
@@ -115,12 +107,17 @@ return function(context)
 		local embeds = {}
 		local embed = {}
 		local fields = {}
-		local fieldHoneyPerHour = { name = "Honey Per Hour:", value = context.formatNumber(number3), inline = true }
-		local fieldSessionHoney = { name = "Session Honey:", value = context.formatNumber(number2), inline = true }
-		local fieldUptime = { name = "Uptime:", value = context.formatTime(uptime), inline = true }
+		local fieldHoneyPerHour =
+			{ name = "Honey Per Hour:", value = context.formatNumber(honeyStats.perHour), inline = true }
+		local fieldSessionHoney =
+			{ name = "Session Honey:", value = context.formatNumber(honeyStats.sessionGain), inline = true }
+		local fieldUptime = { name = "Uptime:", value = context.formatTime(honeyStats.elapsed), inline = true }
+		local fieldLastHour =
+			{ name = "Honey Last Hour:", value = context.formatNumber(honeyStats.lastHour), inline = true }
 		fields[1] = fieldHoneyPerHour
 		fields[2] = fieldSessionHoney
 		fields[3] = fieldUptime
+		fields[4] = fieldLastHour
 		embed.fields = fields
 
 		embed.author = {
@@ -411,19 +408,20 @@ Content-Disposition: form-data; name="payload_json"
 			graph.status_changes["0"] = 3
 		end
 
-		local now = os.time()
-		local start = v121.start
-		local sessionSeconds = now - (start or os.time())
-		local sessionHoney = value - context.state().honeyatstart
-		local improved = value - graph.honey_values["0"] > (context.state().honey_earned or 0)
-		local averageDelta = context.state().honey_average
-				and sessionHoney / sessionSeconds * 3600 - context.state().honey_average
-			or 0
-		local changeText = averageDelta == 0 and "(+0%)"
-			or averageDelta > 0 and "(+" .. math.floor(averageDelta * 100 / math.abs(context.state().honey_average)) .. "%)"
-			or "(" .. math.floor(averageDelta * 100 / math.abs(context.state().honey_average)) .. "%)"
-		context.state().honey_earned = value - graph.honey_values["0"]
-		context.state().honey_average = sessionHoney / sessionSeconds * 3600
+		local honeyStats = context.honeyStats().snapshot(os.clock())
+		local sessionSeconds = math.max(1, math.floor(honeyStats.elapsed))
+		local sessionHoney = honeyStats.sessionGain
+		local periodHoney = math.max(0, sessionHoney - (v121.hourStartSessionGain or sessionHoney))
+		local improved = periodHoney > (context.state().honey_earned or 0)
+		local previousAverage = context.state().honey_average
+		local averageDelta = previousAverage and honeyStats.perHour - previousAverage or 0
+		local changeText = "(+0%)"
+		if previousAverage and previousAverage ~= 0 and averageDelta ~= 0 then
+			local percent = math.floor(averageDelta * 100 / math.abs(previousAverage))
+			changeText = averageDelta > 0 and "(+" .. percent .. "%)" or "(" .. percent .. "%)"
+		end
+		context.state().honey_earned = periodHoney
+		context.state().honey_average = honeyStats.perHour
 		local planterList = {}
 
 		for _, planter in ipairs(context.tracked().planters) do
@@ -691,7 +689,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 
 			context.threads:Add("webhookgraph", function()
 				v121.hourstart = os.time()
-				v121.start = os.time()
+				v121.hourStartSessionGain = context.honeyStats().snapshot(os.clock()).sessionGain
 				local lastBucket = -1
 
 				while true do
@@ -792,8 +790,10 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 						task.wait(1)
 						continue
 					end
+					local periodEndSessionGain = context.honeyStats().snapshot(os.clock()).sessionGain
 					v121:SendGraph()
 					v121.hourstart = os.time()
+					v121.hourStartSessionGain = periodEndSessionGain
 					v121.statsold = {}
 					lastBucket = -1
 
@@ -855,16 +855,14 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 		end
 
 		local ok2, result2 = pcall(function()
-			local start = context.state().start
-			local elapsed = os.clock() - start
-			local sessionHoney = context.localPlayer.CoreStats.Honey.Value - context.state().honeyatstart
+			local honeyStats = context.honeyStats().snapshot(os.clock())
 
 			local payload = {
 				dapper_bear_shop = { items = {} },
 				roblox_account_id = tostring(context.localPlayer.UserId),
 				honey = context.localPlayer.CoreStats.Honey.Value,
-				honey_per_hour = math.floor(sessionHoney / elapsed * 3600),
-				macro_uptime_seconds = math.floor(elapsed),
+				honey_per_hour = math.floor(honeyStats.perHour),
+				macro_uptime_seconds = math.floor(honeyStats.elapsed),
 				planter_states = {},
 				badges = {},
 			}

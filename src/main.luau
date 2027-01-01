@@ -103,10 +103,10 @@ local function runRatlas(selectedConfigName, selectedConfig)
 			redfields = {},
 			whitefields = {},
 			conversions = 0,
-			honeyatstart = localPlayer.CoreStats.Honey.Value,
 			beesmas = workspace.Toys:FindFirstChild("Beesmas Tree") ~= nil,
 			start = os.clock(),
 		}
+		local honeyStats = require("@s/statistics/honey")()
 
 		local function getRootPart()
 			return localPlayer.Character:WaitForChild("HumanoidRootPart")
@@ -1572,6 +1572,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 						tracked.marks[n] = true
 					elseif
 						L == "Bubble"
+						and not state.bubbleHook
 						and (
 							cfg.autofarm.farmbubbles
 							or cfg.autofarm.autopopstar
@@ -3281,6 +3282,9 @@ local function runRatlas(selectedConfigName, selectedConfig)
 			})
 
 			reportStatus = require("@s/integrations/discord/integration")({
+				honeyStats = function()
+					return honeyStats
+				end,
 				cfg = function()
 					return cfg
 				end,
@@ -6727,6 +6731,9 @@ local function runRatlas(selectedConfigName, selectedConfig)
 			end,
 			function()
 				return ui
+			end,
+			function()
+				return honeyStats
 			end
 		)
 
@@ -6854,6 +6861,26 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				local userId2 = localPlayer.UserId
 
 				if tonumber(tostring(localPlayer.UserId)) == userId2 then
+					local totals = playerStats.Totals
+					local honeyStarted = totals and type(totals.Honey) == "number"
+					if honeyStarted then
+						honeyStats.start(totals.Honey, totals.ChallengeHoney or 0, state.start)
+					end
+					threads:Add("Honey Stats", function()
+						setthreadidentity(5)
+						while task.wait(1) do
+							local current = gameApi.ClientStatCache.Get(nil, "Totals")
+							if current and type(current.Honey) == "number" then
+								if honeyStarted then
+									honeyStats.sample(current.Honey, current.ChallengeHoney or 0, os.clock())
+								else
+									honeyStats.start(current.Honey, current.ChallengeHoney or 0, state.start)
+									honeyStarted = true
+								end
+							end
+						end
+					end)
+
 					if not cache.Materials then
 						cache.Materials = {}
 					end

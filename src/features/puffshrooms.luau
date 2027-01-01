@@ -260,10 +260,17 @@ return function(context)
 
 				context.walkTo(position2, true, 10)
 
-				if not (not context.cfg().autofarm.autosprinkler or context.farmState.field == field.Name) then
-					context.farmState:Place({ position2 })
-					context.farmState.field = field.Name
+				local function placePuffshroomSprinkler()
+					if context.cfg().autofarm.autosprinkler and context.farmState.puffshroom ~= puffshroom then
+						if not context.farmState:Place({ position2 }) then
+							error("return", 0)
+						end
+
+						context.farmState.puffshroom = puffshroom
+					end
 				end
+
+				placePuffshroomSprinkler()
 
 				local farmOptions = { loot = true, origin = position2, range = 25 }
 				local now = os.clock()
@@ -302,8 +309,11 @@ return function(context)
 								end
 
 								if context.getFieldAt(context.getRootPart().Position) ~= field then
+									context.farmState.puffshroom = nil
 									context.goTo(position2, field.Name)
 								end
+
+								placePuffshroomSprinkler()
 
 								if context.cfg().combat.avoidmobs then
 									context.getAggroMobs()

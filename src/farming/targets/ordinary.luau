@@ -1,4 +1,4 @@
-return function(context, pickFlameCluster)
+return function(context, pickFlameCluster, canReachBubble)
 	return function(opts, tracked, autofarm, bestToken, fallbackToken, bestTarget)
 		local linkDistance, tokenIsCached, icon, tokenDistance, buffName, buffTimeLeft, buffTile, timerStart, timerDur, scale, cloudDistance, fuzzDistance, bubbleDistance, flameClusters, bestCluster, flameIsObject, joinedCluster, scorchingStacks, scale2, leafDistance
 
@@ -190,7 +190,9 @@ return function(context, pickFlameCluster)
 						if not opts.avoid or not context.isPathClear(k.Position, opts.avoid) then
 							bubbleDistance = context.distanceTo(k.Position, true)
 
-							if not bestTarget or bubbleDistance < bestTarget.d then
+							if
+								canReachBubble(k, bubbleDistance) and (not bestTarget or bubbleDistance < bestTarget.d)
+							then
 								bestTarget = { d = bubbleDistance, v = k }
 							end
 						end

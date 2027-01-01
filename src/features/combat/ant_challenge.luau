@@ -141,8 +141,9 @@ return function(context)
 			context.inventory().time["Ant Pass"] = os.clock()
 
 			if not (not context.cfg().autofarm.autosprinkler or context.farmState.field == "Ant Field") then
-				context.farmState:Place({ context.position() })
-				context.farmState.field = "Ant Field"
+				if context.farmState:Place({ context.position() }) then
+					context.farmState.field = "Ant Field"
+				end
 			end
 
 			local mowerLane = nil

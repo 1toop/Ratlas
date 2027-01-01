@@ -1,6 +1,7 @@
 return function(context)
+	local canReachBubble = require("@s/farming/targets/bubbles")(context)
 	local pickFlameCluster = require("@s/farming/targets/flame_clusters")(context)
-	local pickOrdinary = require("@s/farming/targets/ordinary")(context, pickFlameCluster)
+	local pickOrdinary = require("@s/farming/targets/ordinary")(context, pickFlameCluster, canReachBubble)
 
 	local function pickTargetLegacy(opts, view)
 		local tracked = view or context.tracked()
@@ -267,7 +268,10 @@ return function(context)
 									if not opts.avoid or not context.isPathClear(k.Position, opts.avoid) then
 										bubbleDistance = context.distanceTo(k.Position, true)
 
-										if not bestTarget or bubbleDistance < bestTarget.d then
+										if
+											canReachBubble(k, bubbleDistance)
+											and (not bestTarget or bubbleDistance < bestTarget.d)
+										then
 											bestTarget = { d = bubbleDistance, v = k }
 										end
 									end
@@ -1165,7 +1169,10 @@ return function(context)
 							if not opts.avoid or not context.isPathClear(k.Position, opts.avoid) then
 								bubbleDistance = context.distanceTo(k.Position, true)
 
-								if not bestTarget or bubbleDistance < bestTarget.d then
+								if
+									canReachBubble(k, bubbleDistance)
+									and (not bestTarget or bubbleDistance < bestTarget.d)
+								then
 									bestTarget = { d = bubbleDistance, v = k }
 								end
 							end
@@ -1867,7 +1874,10 @@ return function(context)
 										if not opts.avoid or not context.isPathClear(k.Position, opts.avoid) then
 											bubbleDistance = context.distanceTo(k.Position, true)
 
-											if not bestTarget or bubbleDistance < bestTarget.d then
+											if
+												canReachBubble(k, bubbleDistance)
+												and (not bestTarget or bubbleDistance < bestTarget.d)
+											then
 												bestTarget = { d = bubbleDistance, v = k }
 											end
 										end
@@ -2467,7 +2477,10 @@ return function(context)
 										if not opts.avoid or not context.isPathClear(k.Position, opts.avoid) then
 											bubbleDistance = context.distanceTo(k.Position, true)
 
-											if not bestTarget or bubbleDistance < bestTarget.d then
+											if
+												canReachBubble(k, bubbleDistance)
+												and (not bestTarget or bubbleDistance < bestTarget.d)
+											then
 												bestTarget = { d = bubbleDistance, v = k }
 											end
 										end
@@ -3037,7 +3050,10 @@ return function(context)
 									if not opts.avoid or not context.isPathClear(k.Position, opts.avoid) then
 										bubbleDistance = context.distanceTo(k.Position, true)
 
-										if not bestTarget or bubbleDistance < bestTarget.d then
+										if
+											canReachBubble(k, bubbleDistance)
+											and (not bestTarget or bubbleDistance < bestTarget.d)
+										then
 											bestTarget = { d = bubbleDistance, v = k }
 										end
 									end
@@ -3870,7 +3886,10 @@ return function(context)
 							if not opts.avoid or not context.isPathClear(k.Position, opts.avoid) then
 								bubbleDistance = context.distanceTo(k.Position, true)
 
-								if not bestTarget or bubbleDistance < bestTarget.d then
+								if
+									canReachBubble(k, bubbleDistance)
+									and (not bestTarget or bubbleDistance < bestTarget.d)
+								then
 									bestTarget = { d = bubbleDistance, v = k }
 								end
 							end
@@ -4186,7 +4205,10 @@ return function(context)
 							if not opts.avoid or not context.isPathClear(k.Position, opts.avoid) then
 								bubbleDistance = context.distanceTo(k.Position, true)
 
-								if not bestTarget or bubbleDistance < bestTarget.d then
+								if
+									canReachBubble(k, bubbleDistance)
+									and (not bestTarget or bubbleDistance < bestTarget.d)
+								then
 									bestTarget = { d = bubbleDistance, v = k }
 								end
 							end
@@ -4477,7 +4499,9 @@ return function(context)
 						if not opts.avoid or not context.isPathClear(k.Position, opts.avoid) then
 							bubbleDistance = context.distanceTo(k.Position, true)
 
-							if not bestTarget or bubbleDistance < bestTarget.d then
+							if
+								canReachBubble(k, bubbleDistance) and (not bestTarget or bubbleDistance < bestTarget.d)
+							then
 								bestTarget = { d = bubbleDistance, v = k }
 							end
 						end

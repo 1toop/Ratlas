@@ -92,6 +92,50 @@ return function(context)
 				end
 			end
 
+			if effectName == "Bubble" then
+				local action = effectData.Action or "Spawn"
+				local id = effectData.ID
+				local cfg = context.cfg()
+
+				if action == "Pop" then
+					context.tracked().bubbles[id] = nil
+				elseif action == "TurnGold" then
+					local bubble = context.tracked().bubbles[id]
+					if bubble then
+						bubble.Gold = true
+					end
+				elseif
+					action == "Spawn"
+					and (
+						cfg.antilag.particles
+						or cfg.autofarm.farmbubbles
+						or cfg.autofarm.autopopstar
+						or cfg.face.bubbles
+						or cfg.face.gbubbles
+					)
+				then
+					local duration = effectData.Dur or 4
+					local bubble = {
+						Name = true,
+						ID = id,
+						Position = effectData.Pos,
+						Gold = effectData.Gold,
+						End = os.clock() + duration,
+					}
+					context.tracked().bubbles[id] = bubble
+					context.setThreadCount(context.threadCount() + 1)
+					local threadId = context.threadCount()
+					context.threads.list[threadId] = task.delay(duration, function()
+						if context.tracked() and context.tracked().bubbles[id] == bubble then
+							context.tracked().bubbles[id] = nil
+						end
+						context.threads.list[threadId] = nil
+					end)
+				end
+
+				return not cfg.antilag.particles
+			end
+
 			if
 				effectName ~= "LocalTargetPracticeBeam"
 				or effectData.Action ~= "Make"
@@ -136,20 +180,7 @@ return function(context)
 							return true
 						end
 
-						if not (effectName ~= "Bubble" or effectData.Action ~= "Spawn") then
-							local bubbleEntry =
-								{ Name = true, ID = effectData.ID, Position = effectData.Pos, Gold = effectData.Gold }
-							context.setThreadCount(context.threadCount() + 1)
-							context.tracked().bubbles[effectData.ID] = bubbleEntry
-
-							context.threads.list[context.threadCount()] = task.delay(effectData.Dur, function()
-								if context.tracked() then
-									context.tracked().bubbles[effectData.ID] = nil
-								end
-							end)
-						elseif not (effectName ~= "Bubble" or effectData.Action ~= "Pop") then
-							context.tracked().bubbles[effectData.ID] = nil
-						elseif
+						if
 							effectName ~= "FallingCoconut"
 							or effectData.Target ~= context.localPlayer and not effectData.Combo
 						then
@@ -476,6 +507,7 @@ return function(context)
 
 			tokenFilter.list[fx] = true
 			context.state().precise = true
+			context.state().bubbleHook = true
 		end
 	end
 

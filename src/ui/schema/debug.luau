@@ -697,29 +697,58 @@ return function(context)
 			end
 		end, "antilag", "norender")
 
-		antiLagFolder.AddSwitch("Hide Other Players", function(n)
-			if n and not context.connections:Get("antilagplayers") then
-				for n, n in game.Players:GetPlayers() do
-					if n ~= context.localPlayer then
-						n.Character:Destroy()
+		local playerConnections = {}
+
+		antiLagFolder.AddSwitch("Hide Other Players", function(enabled)
+			if enabled then
+				if context.connections:Get("antilagplayers") then
+					return
+				end
+
+				local function hidePlayer(player)
+					if player == context.localPlayer or playerConnections[player] then
+						return
+					end
+
+					local connectionId = context.nextThreadId()
+					playerConnections[player] = connectionId
+					context.connections:Add(
+						connectionId,
+						player.CharacterAdded:Connect(function(character)
+							character:Destroy()
+						end)
+					)
+
+					local character = player.Character
+					if character then
+						character:Destroy()
 					end
 				end
 
+				context.connections:Add("antilagplayers", game.Players.PlayerAdded:Connect(hidePlayer))
 				context.connections:Add(
-					"antilagplayers",
-					game.Players.PlayerAdded:Connect(function(n)
-						if n ~= context.localPlayer then
-							local threadId = context.nextThreadId()
+					"antilagplayersremove",
+					game.Players.PlayerRemoving:Connect(function(player)
+						local connectionId = playerConnections[player]
 
-							context.connections:Add(
-								threadId,
-								n.CharacterAdded:Connect(function(n)
-									n:Destroy()
-								end)
-							)
+						if connectionId then
+							context.connections:Cancel(connectionId)
+							playerConnections[player] = nil
 						end
 					end)
 				)
+
+				for _, player in game.Players:GetPlayers() do
+					hidePlayer(player)
+				end
+			else
+				context.connections:Cancel("antilagplayers")
+				context.connections:Cancel("antilagplayersremove")
+
+				for player, connectionId in pairs(playerConnections) do
+					context.connections:Cancel(connectionId)
+					playerConnections[player] = nil
+				end
 			end
 		end, "antilag", "players")
 
