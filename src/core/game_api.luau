@@ -37,7 +37,9 @@ return function(gameApi, getSecureCall, setSecureCall, nextThreadId, threads, Re
 		api.CyclingShopTools = require(ReplicatedStorage.ShopTools.CyclingShopTools)
 		api.StickerStack = require(ReplicatedStorage.StickerStack)
 		api.Quests = require(ReplicatedStorage.Quests)
-		api.BuffTile = require(ReplicatedStorage.Gui.TileDisplay.BuffTile).GetBuffTile
+		local buffTile = require(ReplicatedStorage.Gui.TileDisplay.BuffTile)
+		api.BuffTile = buffTile.GetBuffTile
+		api.BuffInfo = buffTile.GetBuffInfo
 		api.MemoryMatch = require(ReplicatedStorage.Gui.MemoryMatch).RegisterTileSelected
 		api.LocalCollect = require(ReplicatedStorage.Collectors.LocalCollect).Run
 		api.LocalPlanters = require(ReplicatedStorage.LocalPlanters).CheckForNearbyHarvestablePlanters

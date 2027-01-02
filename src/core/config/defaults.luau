@@ -183,6 +183,7 @@ return function()
 			required = false,
 			wanted = 1,
 			min = 1,
+			dicetime = 90,
 		},
 		convert = {
 			convertHoney = true,

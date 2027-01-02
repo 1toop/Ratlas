@@ -1,7 +1,21 @@
 return function(context)
 	local farmStep, walkPattern, farmFor
 
-	farmStep = function(options)
+	farmStep = function(options, allowBoostTravel)
+		if not options.rbc then
+			local action = context.maintainBoostQuick()
+			local previousField = context.currentFieldName()
+			if action == "travel" and allowBoostTravel and previousField then
+				local ok, result = pcall(context.maintainBoostNow)
+				context.setField(previousField)
+				if not ok then
+					error(result, 0)
+				end
+				if context.cfg().autofarm.enabled and not context.state().stop then
+					context.goToField()
+				end
+			end
+		end
 		if
 			not context.collectTarget()(options)
 			and not options.ignoreflower

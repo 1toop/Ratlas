@@ -1071,7 +1071,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 		local closePopups, claimHive, autoGiftedBasic, autoMutations, autoRoyalJelly, reportStatus, useToyTimed, farmState, nextMoveTime, tokenPriority
 		local patterns, pickTarget, collectObject, collectTarget, farmStep, walkPattern, farmFor, setFacing, equipAccessory, equipCollector
 		local getAggroMobs, findPlanter, planterRewards, useItems, doAntChallenge, windShrine, useBlender, useDispensers, bagPercent, shouldConvert
-		local convertHoney, farmFireflies
+		local convertHoney, farmFireflies, maintainBoostQuick, maintainBoostNow
 		live.buffs = function()
 			return buffs
 		end
@@ -1148,20 +1148,25 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				localPlayer = localPlayer,
 			})
 
-			pickBoostedField = require("@s/features/boosted_fields")({
+			pickBoostedField, maintainBoostQuick, maintainBoostNow = require("@s/features/boosted_fields")({
 				buffs = live.buffs,
-				cache = live.cache,
 				cfg = live.cfg,
+				gameApi = live.gameApi,
 				inventory = live.inventory,
 				logger = live.logger,
 				monsterSpawners = live.monsterSpawners,
+				secureCall = live.secureCall,
 				state = live.state,
+				availableFields = function()
+					return availableFields
+				end,
 				toyUse = function()
 					return toyUse
 				end,
+				findPath = findPath,
+				getRootPart = getRootPart,
 				goToField = goToField,
 				mobCooldown = mobCooldown,
-				saveConfig = saveConfig,
 				setField = setField,
 			})
 
@@ -1463,6 +1468,10 @@ local function runRatlas(selectedConfigName, selectedConfig)
 
 				farmStep, walkPattern, farmFor = require("@s/farming/steps")({
 					cfg = live.cfg,
+					state = live.state,
+					currentFieldName = function()
+						return currentFieldName
+					end,
 					collectTarget = function()
 						return collectTarget
 					end,
@@ -1485,9 +1494,13 @@ local function runRatlas(selectedConfigName, selectedConfig)
 					distanceTo = distanceTo,
 					getHumanoid = getHumanoid,
 					getRootPart = getRootPart,
+					goToField = goToField,
+					maintainBoostNow = maintainBoostNow,
+					maintainBoostQuick = maintainBoostQuick,
 					patterns = patterns,
 					questTasks = questTasks,
 					randomFieldPosition = randomFieldPosition,
+					setField = setField,
 					walkTo = walkTo,
 				})
 
@@ -2443,13 +2456,17 @@ local function runRatlas(selectedConfigName, selectedConfig)
 
 						local n, O = pcall(function()
 							if cfg.rbc.enabled then
+								state.rbcTask = coroutine.running()
 								rbcAmuletCheck()
+								state.rbcTask = nil
 							end
 
+							pickBoostedField(nil, true)
 							closePopups()
 							runCombatTasks()
 							runFarmTasks()
 						end)
+						state.rbcTask = nil
 
 						if not n and O ~= "return" and not string.find(O, "invalid key to 'next'", 1, true) then
 							task.wait()

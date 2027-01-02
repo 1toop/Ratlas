@@ -14,7 +14,7 @@ return function(context)
 		local Stickers = toys.AddFolder("Stickers")
 		local conversionsSlider = nil
 		local whitelistDropdown = nil
-		Toys.AddSwitch("Auto Toys", nil, "toys", "enabled")
+		local autoToys = Toys.AddSwitch("Auto Toys", nil, "toys", "enabled")
 
 		Toys.AddSwitch("Allow Gather Interrupt", function(n)
 			if conversionsSlider then
@@ -102,6 +102,9 @@ return function(context)
 
 		Boosters.AddSwitch("Auto Boosters", function(n)
 			context.watchAlerts(n)
+			if n and not context.cfg().toys.enabled then
+				autoToys.Set(true)
+			end
 		end, "boosters", "enabled2")
 
 		Boosters.AddSwitch(
@@ -126,12 +129,14 @@ return function(context)
 			"Blue Field Booster",
 			"Red Field Booster",
 			"Loaded Dice",
+			"Smooth Dice",
 			"Field Dice",
 			"Glitter",
 		}, nil, nil, "boosters", "allowed", { Multiple = true })
 
 		Boosters.AddSlider("Minimum Field Boost To Farm", nil, 1, 4, "boosters", "min", { Left = true })
 		Boosters.AddSlider("Wanted Field Boost", nil, 1, 4, "boosters", "wanted", { Left = true })
+		Boosters.AddSlider("Min Time Left To Roll Dice", nil, 0, 120, "boosters", "dicetime", { Left = true })
 		Dispensers.AddSwitch("Auto Blueberry Dispenser", nil, "dispensers", "blueberry", { Group = true })
 		Dispensers.AddSwitch("Auto Honey Dispenser", nil, "dispensers", "honey", { Group = true })
 		Dispensers.AddSwitch("Auto Strawberry Dispenser", nil, "dispensers", "strawberry", { Group = true })

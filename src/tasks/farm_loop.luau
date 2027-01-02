@@ -562,7 +562,7 @@ return function(context)
 					or not (not autofarm.patternblacklist or not autofarm.patternblacklist[context.currentFieldName()])
 				then
 					if not autofarm.farmposenabled then
-						context.farmStep(options)
+						context.farmStep(options, true)
 					else
 						local farmposition = autofarm.farmposition
 						local x = context.vector().X
@@ -609,7 +609,7 @@ return function(context)
 
 						options.origin = origin
 						options.range = 40
-						context.farmStep(options)
+						context.farmStep(options, true)
 					end
 				else
 					context.walkPattern()

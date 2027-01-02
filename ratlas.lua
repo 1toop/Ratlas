@@ -194,6 +194,7 @@ return function()
 			required = false,
 			wanted = 1,
 			min = 1,
+			dicetime = 90,
 		},
 		convert = {
 			convertHoney = true,
@@ -1187,7 +1188,9 @@ return function(gameApi, getSecureCall, setSecureCall, nextThreadId, threads, Re
 		api.CyclingShopTools = require(ReplicatedStorage.ShopTools.CyclingShopTools)
 		api.StickerStack = require(ReplicatedStorage.StickerStack)
 		api.Quests = require(ReplicatedStorage.Quests)
-		api.BuffTile = require(ReplicatedStorage.Gui.TileDisplay.BuffTile).GetBuffTile
+		local buffTile = require(ReplicatedStorage.Gui.TileDisplay.BuffTile)
+		api.BuffTile = buffTile.GetBuffTile
+		api.BuffInfo = buffTile.GetBuffInfo
 		api.MemoryMatch = require(ReplicatedStorage.Gui.MemoryMatch).RegisterTileSelected
 		api.LocalCollect = require(ReplicatedStorage.Collectors.LocalCollect).Run
 		api.LocalPlanters = require(ReplicatedStorage.LocalPlanters).CheckForNearbyHarvestablePlanters
@@ -41540,1544 +41543,14 @@ end
 
 end
 __ratlas_modules[60] = function()
+local createMaintainer = __ratlas_require(61)
+
 return function(context)
-	local function getBoostedFields()
-		local boostedList = {}
-
-		for k, field in pairs(context.buffs().Fields) do
-			if
-				(not context.cfg().boosters.fieldsblacklist or not context.cfg().boosters.fieldsblacklist[k])
-				and (k ~= "Coconut Field" or context.mobCooldown(context.monsterSpawners().CoconutCrab))
-			then
-				local insert = table.insert
-				local v120 = boostedList
-				local fieldEntry = { field = k, percent = field.Percent.Size.Y.Scale }
-				local tonumber_ = tonumber
-				local amountText = string.gsub(field.Text.Text, "x", "")
-				fieldEntry.amount = tonumber_(amountText) or 1
-				insert(v120, fieldEntry)
-			end
-		end
-
-		table.sort(boostedList, function(entryA, entryB)
-			local amount = entryA.amount
-			local amount2 = entryB.amount
-
-			if not entryA.wind then
-				amount += 10
-			end
-
-			if not entryB.wind then
-				amount2 += 10
-			end
-
-			if amount == amount2 then
-				if
-					entryA.field == "Strawberry Field"
-					or entryA.field == "Coconut Field"
-					or entryA.field == "Pine Tree Forest"
-				then
-					amount += 3
-				elseif entryA.field ~= "Pepper Patch" then
-					if entryA.field == "Rose Field" then
-						amount += 1
-					end
-				else
-					amount += 2
-				end
-
-				if
-					entryB.field == "Strawberry Field"
-					or entryB.field == "Coconut Field"
-					or entryB.field == "Pine Tree Forest"
-				then
-					amount2 += 3
-				elseif entryB.field ~= "Pepper Patch" then
-					if entryB.field == "Rose Field" then
-						amount2 += 1
-					end
-				else
-					amount2 += 2
-				end
-			end
-
-			return amount > amount2
-		end)
-
-		local topField = boostedList[1]
-		local wanted = context.cfg().boosters.wanted
-
-		if topField then
-			wanted -= topField.amount
-		end
-
-		return topField, wanted
-	end
-	local pickBoostedField
-	pickBoostedField = function(v119, v120)
-		if not v119 then
-			if not v120 then
-				local candidates = {}
-
-				if context.cfg().toys.farmwinds then
-					for k, wind in pairs(context.buffs().Winds) do
-						if not context.cfg().toys.windsblacklist or not context.cfg().toys.windsblacklist[k] then
-							table.insert(candidates, { field = k, amount = wind, wind = true })
-						end
-					end
-				end
-
-				if context.cfg().boosters.enabled2 then
-					for k, field in pairs(context.buffs().Fields) do
-						local tonumber_ = tonumber
-						local amountText = string.gsub(field.Text.Text, "x", "")
-						local boostAmount = tonumber_(amountText) or 1
-
-						if
-							context.cfg().boosters.min <= boostAmount
-							and (not context.cfg().boosters.fieldsblacklist or not context.cfg().boosters.fieldsblacklist[k])
-							and (k ~= "Coconut Field" or context.mobCooldown(context.monsterSpawners().CoconutCrab))
-						then
-							table.insert(candidates, { field = k, amount = boostAmount })
-						end
-					end
-				end
-
-				table.sort(candidates, function(entryA, entryB)
-					local amount = entryA.amount
-					local amount2 = entryB.amount
-
-					if not entryA.wind then
-						amount += 10
-					end
-
-					if not entryB.wind then
-						amount2 += 10
-					end
-
-					if amount == amount2 then
-						if
-							entryA.field == "Pepper Patch"
-							or entryA.field == "Coconut Field"
-							or entryA.field == "Pine Tree Forest"
-						then
-							amount += 3
-						elseif entryA.field ~= "Rose Field" then
-							if entryA.field == "Strawberry Field" then
-								amount += 1
-							end
-						else
-							amount += 2
-						end
-
-						if
-							entryB.field == "Pepper Patch"
-							or entryB.field == "Coconut Field"
-							or entryB.field == "Pine Tree Forest"
-						then
-							amount2 += 3
-						elseif entryB.field ~= "Rose Field" then
-							if entryB.field == "Strawberry Field" then
-								amount2 += 1
-							end
-						else
-							amount2 += 2
-						end
-					end
-
-					return amount > amount2
-				end)
-
-				local bestCandidate = candidates[1]
-
-				if bestCandidate then
-					context.setField(bestCandidate.field)
-				end
-			else
-				local loadedDice = context.cfg().boosters.allowed["Loaded Dice"]
-				local fieldDice = context.cfg().boosters.allowed["Field Dice"]
-				local glitter = context.cfg().boosters.allowed.Glitter
-				local topBoostField, remainingBoost = getBoostedFields()
-
-				if
-					remainingBoost > 0
-					and not (
-						not context.cfg().boosters.allowed["Blue Field Booster"]
-						or not context.state().bluehq
-						or pickBoostedField(true)
-					)
-				then
-					context.toyUse():Do("Blue Field Booster")
-					topBoostField, remainingBoost = getBoostedFields()
-				end
-
-				if
-					remainingBoost > 0
-					and not (
-						not context.cfg().boosters.allowed["Field Booster"]
-						or not (not not (context.state().bees >= 25) and not pickBoostedField(true))
-					)
-				then
-					context.toyUse():Do("Field Booster")
-					topBoostField, remainingBoost = getBoostedFields()
-				end
-
-				if
-					remainingBoost > 0
-					and not (
-						not context.cfg().boosters.allowed["Red Field Booster"]
-						or not (
-							not not (context.state().bees >= 15)
-							and not (not context.state().redhq or pickBoostedField(true))
-						)
-					)
-				then
-					context.toyUse():Do("Red Field Booster")
-					topBoostField, remainingBoost = getBoostedFields()
-				end
-
-				if not (not loadedDice and not fieldDice and not glitter) then
-					local glitter2 = context.cache().Materials.glitter
-					local usedice = context.cache().Materials.usedice
-					local loaded = context.cache().Materials.loaded
-					local chosenBooster = nil
-					local dice1field = context.cache().Materials.dice1field
-					local dice2field = context.cache().Materials.dice2field
-					local field = topBoostField and topBoostField.field or context.cfg().autofarm.field1
-
-					if
-						context.cfg().boosters.wanted > 2
-						and not (not topBoostField or topBoostField.amount ~= 1 or not glitter2)
-					then
-						local time = glitter2.time
-
-						if os.time() - time < 900 then
-							field = glitter2.field
-						end
-					end
-
-					if not (remainingBoost ~= 0 or not topBoostField) then
-						local ok7, time
-
-						if
-							not fieldDice
-							or not (
-								not loadedDice
-									and not (not (topBoostField.percent < 0.3) or not (topBoostField.percent > 0.1))
-								or not (
-									not loadedDice
-									or not (topBoostField.percent * 15 < 2)
-									or not (topBoostField.percent * 15 > 0.5)
-								)
-							)
-						then
-							if
-								not (
-									not glitter
-									or not (
-										not loadedDice and topBoostField.percent < 0.1
-										or not (not loadedDice or not (topBoostField.percent * 15 < 0.5))
-									)
-								)
-							then
-								ok7 = not glitter2 or glitter2.field ~= field
-
-								if ok7 then
-									if not usedice or os.time() - usedice > 2 then
-										chosenBooster = "Glitter"
-									end
-								else
-									time = glitter2.time
-									ok7 = not not (os.time() - time > 905)
-
-									if ok7 then
-										if not usedice or os.time() - usedice > 2 then
-											chosenBooster = "Glitter"
-										end
-									end
-								end
-							end
-						else
-							local ok8 = not dice1field
-
-							if not ok8 then
-								local time2 = dice1field.time
-								ok8 = os.time() - time2 > 720
-							end
-
-							if ok8 then
-								if not usedice or os.time() - usedice > 2 then
-									chosenBooster = "Field Dice"
-								elseif
-									not (
-										not glitter
-										or not (
-											not loadedDice and topBoostField.percent < 0.1
-											or not (not loadedDice or not (topBoostField.percent * 15 < 0.5))
-										)
-									)
-								then
-									ok7 = not glitter2 or glitter2.field ~= field
-
-									if ok7 then
-										if not usedice or os.time() - usedice > 2 then
-											chosenBooster = "Glitter"
-										end
-									else
-										time = glitter2.time
-										ok7 = not not (os.time() - time > 905)
-
-										if ok7 then
-											if not usedice or os.time() - usedice > 2 then
-												chosenBooster = "Glitter"
-											end
-										end
-									end
-								end
-							elseif dice1field.field ~= field then
-								local ok9 = not dice2field
-
-								if not ok9 then
-									local time2 = dice2field.time
-									ok9 = os.time() - time2 > 720
-										or dice2field.field1 ~= field and dice2field.field2 ~= field
-								end
-
-								if ok9 then
-									if not usedice or os.time() - usedice > 2 then
-										chosenBooster = "Field Dice"
-									elseif
-										not (
-											not glitter
-											or not (
-												not loadedDice and topBoostField.percent < 0.1
-												or not (not loadedDice or not (topBoostField.percent * 15 < 0.5))
-											)
-										)
-									then
-										ok7 = not glitter2 or glitter2.field ~= field
-
-										if ok7 then
-											if not usedice or os.time() - usedice > 2 then
-												chosenBooster = "Glitter"
-											end
-										else
-											time = glitter2.time
-											ok7 = not not (os.time() - time > 905)
-
-											if ok7 then
-												if not usedice or os.time() - usedice > 2 then
-													chosenBooster = "Glitter"
-												end
-											end
-										end
-									end
-								elseif
-									not (
-										not glitter
-										or not (
-											not loadedDice and topBoostField.percent < 0.1
-											or not (not loadedDice or not (topBoostField.percent * 15 < 0.5))
-										)
-									)
-								then
-									ok7 = not glitter2 or glitter2.field ~= field
-
-									if ok7 then
-										if not usedice or os.time() - usedice > 2 then
-											chosenBooster = "Glitter"
-										end
-									else
-										time = glitter2.time
-										ok7 = not not (os.time() - time > 905)
-
-										if ok7 then
-											if not usedice or os.time() - usedice > 2 then
-												chosenBooster = "Glitter"
-											end
-										end
-									end
-								end
-							elseif
-								not (
-									not glitter
-									or not (
-										not loadedDice and topBoostField.percent < 0.1
-										or not (not loadedDice or not (topBoostField.percent * 15 < 0.5))
-									)
-								)
-							then
-								if not glitter2 or glitter2.field ~= field then
-									if not usedice or os.time() - usedice > 2 then
-										chosenBooster = "Glitter"
-									end
-								else
-									time = glitter2.time
-
-									if os.time() - time > 905 then
-										if not usedice or os.time() - usedice > 2 then
-											chosenBooster = "Glitter"
-										end
-									end
-								end
-							end
-						end
-					elseif
-						remainingBoost > 0
-						and (not context.cfg().boosters.required or remainingBoost < context.cfg().boosters.wanted)
-					then
-						if
-							not loadedDice
-							or not (
-								not fieldDice
-								and not glitter
-								and (not usedice or not not (os.time() - usedice > 2))
-								and not (
-									not (context.cfg().boosters.wanted < 4)
-									or not context.inventory():Has({ ["Loaded Dice"] = 1 }, true, true)
-								)
-							)
-						then
-							if
-								not loadedDice
-								and not (
-									not fieldDice
-									or not (
-										not glitter
-										and (not usedice or not not (os.time() - usedice > 2))
-										and (
-											context.cfg().boosters.wanted == 1
-											or not (not topBoostField or not (topBoostField.percent < 0.3))
-										)
-									)
-								)
-							then
-								chosenBooster = "Field Dice"
-							else
-								local ok2, time, ok3, time2, ok4, time3, time4, ok6, time5
-
-								if not loadedDice and not fieldDice and glitter then
-									local ok = not glitter2
-
-									if not ok then
-										local time6 = glitter2.time
-										ok = not not (os.time() - time6 > 905)
-									end
-
-									if ok then
-										chosenBooster = "Glitter"
-									elseif
-										not (
-											not loadedDice
-											or not (
-												not not (remainingBoost > 2)
-												and (not usedice or not not (os.time() - usedice > 2))
-											)
-										)
-									then
-										local ok5 = not dice1field
-
-										if not ok5 then
-											time4 = dice1field.time
-											ok5 = os.time() - time4 > 780
-
-											if ok5 then
-												if context.inventory():Has({ ["Loaded Dice"] = 1 }, true) then
-													chosenBooster = "Loaded Dice"
-												elseif
-													not glitter
-													or not (
-														(not usedice or not not (os.time() - usedice > 2))
-														and (not loaded or not not (os.time() - loaded > 120))
-														and not (not fieldDice and not loadedDice)
-													)
-												then
-													if
-														not (
-															not fieldDice
-															or not (not usedice or not not (os.time() - usedice > 2))
-														)
-													then
-														ok2 = not dice1field
-
-														if ok2 then
-															chosenBooster = "Field Dice"
-														else
-															time = dice1field.time
-															ok2 = os.time() - time > 720
-
-															if ok2 then
-																chosenBooster = "Field Dice"
-															elseif dice1field.field ~= field then
-																ok3 = not dice2field
-
-																if not ok3 then
-																	time2 = dice2field.time
-																	ok3 = os.time() - time2 > 720
-																		or dice2field.field1 ~= field
-																			and dice2field.field2 ~= field
-																end
-
-																if ok3 then
-																	chosenBooster = "Field Dice"
-																end
-															end
-														end
-													end
-												else
-													ok4 = not glitter2 or glitter2.field ~= field
-
-													if ok4 then
-														chosenBooster = "Glitter"
-													else
-														time3 = glitter2.time
-														ok4 = not not (os.time() - time3 > 905)
-
-														if ok4 then
-															chosenBooster = "Glitter"
-														elseif
-															not (
-																not fieldDice
-																or not (
-																	not usedice or not not (os.time() - usedice > 2)
-																)
-															)
-														then
-															ok2 = not dice1field
-
-															if ok2 then
-																chosenBooster = "Field Dice"
-															else
-																time = dice1field.time
-																ok2 = os.time() - time > 720
-
-																if ok2 then
-																	chosenBooster = "Field Dice"
-																elseif dice1field.field ~= field then
-																	ok3 = not dice2field
-
-																	if not ok3 then
-																		time2 = dice2field.time
-																		ok3 = os.time() - time2 > 720
-																			or dice2field.field1 ~= field
-																				and dice2field.field2 ~= field
-																	end
-
-																	if ok3 then
-																		chosenBooster = "Field Dice"
-																	end
-																end
-															end
-														end
-													end
-												end
-											elseif dice1field.field ~= field then
-												ok6 = not dice2field
-
-												if not ok6 then
-													time5 = dice2field.time
-													ok6 = os.time() - time5 > 720
-														or dice2field.field1 ~= field and dice2field.field2 ~= field
-												end
-
-												if ok6 then
-													if context.inventory():Has({ ["Loaded Dice"] = 1 }, true) then
-														chosenBooster = "Loaded Dice"
-													elseif
-														not glitter
-														or not (
-															(not usedice or not not (os.time() - usedice > 2))
-															and (not loaded or not not (os.time() - loaded > 120))
-															and not (not fieldDice and not loadedDice)
-														)
-													then
-														if
-															not (
-																not fieldDice
-																or not (
-																	not usedice or not not (os.time() - usedice > 2)
-																)
-															)
-														then
-															ok2 = not dice1field
-
-															if ok2 then
-																chosenBooster = "Field Dice"
-															else
-																time = dice1field.time
-																ok2 = os.time() - time > 720
-
-																if ok2 then
-																	chosenBooster = "Field Dice"
-																elseif dice1field.field ~= field then
-																	ok3 = not dice2field
-
-																	if not ok3 then
-																		time2 = dice2field.time
-																		ok3 = os.time() - time2 > 720
-																			or dice2field.field1 ~= field
-																				and dice2field.field2 ~= field
-																	end
-
-																	if ok3 then
-																		chosenBooster = "Field Dice"
-																	end
-																end
-															end
-														end
-													else
-														ok4 = not glitter2 or glitter2.field ~= field
-
-														if ok4 then
-															chosenBooster = "Glitter"
-														else
-															time3 = glitter2.time
-															ok4 = not not (os.time() - time3 > 905)
-
-															if ok4 then
-																chosenBooster = "Glitter"
-															elseif
-																not (
-																	not fieldDice
-																	or not (
-																		not usedice or not not (os.time() - usedice > 2)
-																	)
-																)
-															then
-																ok2 = not dice1field
-
-																if ok2 then
-																	chosenBooster = "Field Dice"
-																else
-																	time = dice1field.time
-																	ok2 = os.time() - time > 720
-
-																	if ok2 then
-																		chosenBooster = "Field Dice"
-																	elseif dice1field.field ~= field then
-																		ok3 = not dice2field
-
-																		if not ok3 then
-																			time2 = dice2field.time
-																			ok3 = os.time() - time2 > 720
-																				or dice2field.field1 ~= field
-																					and dice2field.field2 ~= field
-																		end
-
-																		if ok3 then
-																			chosenBooster = "Field Dice"
-																		end
-																	end
-																end
-															end
-														end
-													end
-												elseif
-													not glitter
-													or not (
-														(not usedice or not not (os.time() - usedice > 2))
-														and (not loaded or not not (os.time() - loaded > 120))
-														and not (not fieldDice and not loadedDice)
-													)
-												then
-													if
-														not (
-															not fieldDice
-															or not (not usedice or not not (os.time() - usedice > 2))
-														)
-													then
-														ok2 = not dice1field
-
-														if ok2 then
-															chosenBooster = "Field Dice"
-														else
-															time = dice1field.time
-															ok2 = os.time() - time > 720
-
-															if ok2 then
-																chosenBooster = "Field Dice"
-															elseif dice1field.field ~= field then
-																ok3 = not dice2field
-
-																if not ok3 then
-																	time2 = dice2field.time
-																	ok3 = os.time() - time2 > 720
-																		or dice2field.field1 ~= field
-																			and dice2field.field2 ~= field
-																end
-
-																if ok3 then
-																	chosenBooster = "Field Dice"
-																end
-															end
-														end
-													end
-												else
-													ok4 = not glitter2 or glitter2.field ~= field
-
-													if ok4 then
-														chosenBooster = "Glitter"
-													else
-														time3 = glitter2.time
-														ok4 = not not (os.time() - time3 > 905)
-
-														if ok4 then
-															chosenBooster = "Glitter"
-														elseif
-															not (
-																not fieldDice
-																or not (
-																	not usedice or not not (os.time() - usedice > 2)
-																)
-															)
-														then
-															ok2 = not dice1field
-
-															if ok2 then
-																chosenBooster = "Field Dice"
-															else
-																time = dice1field.time
-																ok2 = os.time() - time > 720
-
-																if ok2 then
-																	chosenBooster = "Field Dice"
-																elseif dice1field.field ~= field then
-																	ok3 = not dice2field
-
-																	if not ok3 then
-																		time2 = dice2field.time
-																		ok3 = os.time() - time2 > 720
-																			or dice2field.field1 ~= field
-																				and dice2field.field2 ~= field
-																	end
-
-																	if ok3 then
-																		chosenBooster = "Field Dice"
-																	end
-																end
-															end
-														end
-													end
-												end
-											elseif
-												not glitter
-												or not (
-													(not usedice or not not (os.time() - usedice > 2))
-													and (not loaded or not not (os.time() - loaded > 120))
-													and not (not fieldDice and not loadedDice)
-												)
-											then
-												if
-													not (
-														not fieldDice
-														or not (not usedice or not not (os.time() - usedice > 2))
-													)
-												then
-													ok2 = not dice1field
-
-													if ok2 then
-														chosenBooster = "Field Dice"
-													else
-														time = dice1field.time
-														ok2 = os.time() - time > 720
-
-														if ok2 then
-															chosenBooster = "Field Dice"
-														elseif dice1field.field ~= field then
-															ok3 = not dice2field
-
-															if not ok3 then
-																time2 = dice2field.time
-																ok3 = os.time() - time2 > 720
-																	or dice2field.field1 ~= field
-																		and dice2field.field2 ~= field
-															end
-
-															if ok3 then
-																chosenBooster = "Field Dice"
-															end
-														end
-													end
-												end
-											else
-												ok4 = not glitter2 or glitter2.field ~= field
-
-												if ok4 then
-													chosenBooster = "Glitter"
-												else
-													time3 = glitter2.time
-													ok4 = not not (os.time() - time3 > 905)
-
-													if ok4 then
-														chosenBooster = "Glitter"
-													elseif
-														not (
-															not fieldDice
-															or not (not usedice or not not (os.time() - usedice > 2))
-														)
-													then
-														ok2 = not dice1field
-
-														if ok2 then
-															chosenBooster = "Field Dice"
-														else
-															time = dice1field.time
-															ok2 = os.time() - time > 720
-
-															if ok2 then
-																chosenBooster = "Field Dice"
-															elseif dice1field.field ~= field then
-																ok3 = not dice2field
-
-																if not ok3 then
-																	time2 = dice2field.time
-																	ok3 = os.time() - time2 > 720
-																		or dice2field.field1 ~= field
-																			and dice2field.field2 ~= field
-																end
-
-																if ok3 then
-																	chosenBooster = "Field Dice"
-																end
-															end
-														end
-													end
-												end
-											end
-										elseif context.inventory():Has({ ["Loaded Dice"] = 1 }, true) then
-											chosenBooster = "Loaded Dice"
-										elseif
-											not glitter
-											or not (
-												(not usedice or not not (os.time() - usedice > 2))
-												and (not loaded or not not (os.time() - loaded > 120))
-												and not (not fieldDice and not loadedDice)
-											)
-										then
-											if
-												not (
-													not fieldDice
-													or not (not usedice or not not (os.time() - usedice > 2))
-												)
-											then
-												ok2 = not dice1field
-
-												if ok2 then
-													chosenBooster = "Field Dice"
-												else
-													time = dice1field.time
-													ok2 = os.time() - time > 720
-
-													if ok2 then
-														chosenBooster = "Field Dice"
-													elseif dice1field.field ~= field then
-														ok3 = not dice2field
-
-														if not ok3 then
-															time2 = dice2field.time
-															ok3 = os.time() - time2 > 720
-																or dice2field.field1 ~= field
-																	and dice2field.field2 ~= field
-														end
-
-														if ok3 then
-															chosenBooster = "Field Dice"
-														end
-													end
-												end
-											end
-										else
-											ok4 = not glitter2 or glitter2.field ~= field
-
-											if ok4 then
-												chosenBooster = "Glitter"
-											else
-												time3 = glitter2.time
-												ok4 = not not (os.time() - time3 > 905)
-
-												if ok4 then
-													chosenBooster = "Glitter"
-												elseif
-													not (
-														not fieldDice
-														or not (not usedice or not not (os.time() - usedice > 2))
-													)
-												then
-													ok2 = not dice1field
-
-													if ok2 then
-														chosenBooster = "Field Dice"
-													else
-														time = dice1field.time
-														ok2 = os.time() - time > 720
-
-														if ok2 then
-															chosenBooster = "Field Dice"
-														elseif dice1field.field ~= field then
-															ok3 = not dice2field
-
-															if not ok3 then
-																time2 = dice2field.time
-																ok3 = os.time() - time2 > 720
-																	or dice2field.field1 ~= field
-																		and dice2field.field2 ~= field
-															end
-
-															if ok3 then
-																chosenBooster = "Field Dice"
-															end
-														end
-													end
-												end
-											end
-										end
-									elseif
-										not glitter
-										or not (
-											(not usedice or not not (os.time() - usedice > 2))
-											and (not loaded or not not (os.time() - loaded > 120))
-											and not (not fieldDice and not loadedDice)
-										)
-									then
-										if
-											not (
-												not fieldDice or not (not usedice or not not (os.time() - usedice > 2))
-											)
-										then
-											ok2 = not dice1field
-
-											if ok2 then
-												chosenBooster = "Field Dice"
-											else
-												time = dice1field.time
-												ok2 = os.time() - time > 720
-
-												if ok2 then
-													chosenBooster = "Field Dice"
-												elseif dice1field.field ~= field then
-													ok3 = not dice2field
-
-													if not ok3 then
-														time2 = dice2field.time
-														ok3 = os.time() - time2 > 720
-															or dice2field.field1 ~= field
-																and dice2field.field2 ~= field
-													end
-
-													if ok3 then
-														chosenBooster = "Field Dice"
-													end
-												end
-											end
-										end
-									else
-										ok4 = not glitter2 or glitter2.field ~= field
-
-										if ok4 then
-											chosenBooster = "Glitter"
-										else
-											time3 = glitter2.time
-											ok4 = not not (os.time() - time3 > 905)
-
-											if ok4 then
-												chosenBooster = "Glitter"
-											elseif
-												not (
-													not fieldDice
-													or not (not usedice or not not (os.time() - usedice > 2))
-												)
-											then
-												ok2 = not dice1field
-
-												if ok2 then
-													chosenBooster = "Field Dice"
-												else
-													time = dice1field.time
-													ok2 = os.time() - time > 720
-
-													if ok2 then
-														chosenBooster = "Field Dice"
-													elseif dice1field.field ~= field then
-														ok3 = not dice2field
-
-														if not ok3 then
-															time2 = dice2field.time
-															ok3 = os.time() - time2 > 720
-																or dice2field.field1 ~= field
-																	and dice2field.field2 ~= field
-														end
-
-														if ok3 then
-															chosenBooster = "Field Dice"
-														end
-													end
-												end
-											end
-										end
-									end
-								elseif
-									not loadedDice
-									or not (
-										not not (remainingBoost > 2)
-										and (not usedice or not not (os.time() - usedice > 2))
-									)
-								then
-									if
-										not glitter
-										or not (
-											(not usedice or not not (os.time() - usedice > 2))
-											and (not loaded or not not (os.time() - loaded > 120))
-											and not (not fieldDice and not loadedDice)
-										)
-									then
-										if
-											not (
-												not fieldDice or not (not usedice or not not (os.time() - usedice > 2))
-											)
-										then
-											ok2 = not dice1field
-
-											if ok2 then
-												chosenBooster = "Field Dice"
-											else
-												time = dice1field.time
-												ok2 = os.time() - time > 720
-
-												if ok2 then
-													chosenBooster = "Field Dice"
-												elseif dice1field.field ~= field then
-													ok3 = not dice2field
-
-													if not ok3 then
-														time2 = dice2field.time
-														ok3 = os.time() - time2 > 720
-															or dice2field.field1 ~= field
-																and dice2field.field2 ~= field
-													end
-
-													if ok3 then
-														chosenBooster = "Field Dice"
-													end
-												end
-											end
-										end
-									else
-										ok4 = not glitter2 or glitter2.field ~= field
-
-										if ok4 then
-											chosenBooster = "Glitter"
-										else
-											time3 = glitter2.time
-											ok4 = not not (os.time() - time3 > 905)
-
-											if ok4 then
-												chosenBooster = "Glitter"
-											elseif
-												not (
-													not fieldDice
-													or not (not usedice or not not (os.time() - usedice > 2))
-												)
-											then
-												ok2 = not dice1field
-
-												if ok2 then
-													chosenBooster = "Field Dice"
-												else
-													time = dice1field.time
-													ok2 = os.time() - time > 720
-
-													if ok2 then
-														chosenBooster = "Field Dice"
-													elseif dice1field.field ~= field then
-														ok3 = not dice2field
-
-														if not ok3 then
-															time2 = dice2field.time
-															ok3 = os.time() - time2 > 720
-																or dice2field.field1 ~= field
-																	and dice2field.field2 ~= field
-														end
-
-														if ok3 then
-															chosenBooster = "Field Dice"
-														end
-													end
-												end
-											end
-										end
-									end
-								elseif dice1field then
-									time4 = dice1field.time
-
-									if os.time() - time4 > 780 then
-										if context.inventory():Has({ ["Loaded Dice"] = 1 }, true) then
-											chosenBooster = "Loaded Dice"
-										elseif
-											not glitter
-											or not (
-												(not usedice or not not (os.time() - usedice > 2))
-												and (not loaded or not not (os.time() - loaded > 120))
-												and not (not fieldDice and not loadedDice)
-											)
-										then
-											if
-												not (
-													not fieldDice
-													or not (not usedice or not not (os.time() - usedice > 2))
-												)
-											then
-												ok2 = not dice1field
-
-												if ok2 then
-													chosenBooster = "Field Dice"
-												else
-													time = dice1field.time
-													ok2 = os.time() - time > 720
-
-													if ok2 then
-														chosenBooster = "Field Dice"
-													elseif dice1field.field ~= field then
-														ok3 = not dice2field
-
-														if not ok3 then
-															time2 = dice2field.time
-															ok3 = os.time() - time2 > 720
-																or dice2field.field1 ~= field
-																	and dice2field.field2 ~= field
-														end
-
-														if ok3 then
-															chosenBooster = "Field Dice"
-														end
-													end
-												end
-											end
-										else
-											ok4 = not glitter2 or glitter2.field ~= field
-
-											if ok4 then
-												chosenBooster = "Glitter"
-											else
-												time3 = glitter2.time
-												ok4 = not not (os.time() - time3 > 905)
-
-												if ok4 then
-													chosenBooster = "Glitter"
-												elseif
-													not (
-														not fieldDice
-														or not (not usedice or not not (os.time() - usedice > 2))
-													)
-												then
-													ok2 = not dice1field
-
-													if ok2 then
-														chosenBooster = "Field Dice"
-													else
-														time = dice1field.time
-														ok2 = os.time() - time > 720
-
-														if ok2 then
-															chosenBooster = "Field Dice"
-														elseif dice1field.field ~= field then
-															ok3 = not dice2field
-
-															if not ok3 then
-																time2 = dice2field.time
-																ok3 = os.time() - time2 > 720
-																	or dice2field.field1 ~= field
-																		and dice2field.field2 ~= field
-															end
-
-															if ok3 then
-																chosenBooster = "Field Dice"
-															end
-														end
-													end
-												end
-											end
-										end
-									elseif dice1field.field ~= field then
-										ok6 = not dice2field
-
-										if not ok6 then
-											time5 = dice2field.time
-											ok6 = os.time() - time5 > 720
-												or dice2field.field1 ~= field and dice2field.field2 ~= field
-										end
-
-										if ok6 then
-											if context.inventory():Has({ ["Loaded Dice"] = 1 }, true) then
-												chosenBooster = "Loaded Dice"
-											elseif
-												not glitter
-												or not (
-													(not usedice or not not (os.time() - usedice > 2))
-													and (not loaded or not not (os.time() - loaded > 120))
-													and not (not fieldDice and not loadedDice)
-												)
-											then
-												if
-													not (
-														not fieldDice
-														or not (not usedice or not not (os.time() - usedice > 2))
-													)
-												then
-													ok2 = not dice1field
-
-													if ok2 then
-														chosenBooster = "Field Dice"
-													else
-														time = dice1field.time
-														ok2 = os.time() - time > 720
-
-														if ok2 then
-															chosenBooster = "Field Dice"
-														elseif dice1field.field ~= field then
-															ok3 = not dice2field
-
-															if not ok3 then
-																time2 = dice2field.time
-																ok3 = os.time() - time2 > 720
-																	or dice2field.field1 ~= field
-																		and dice2field.field2 ~= field
-															end
-
-															if ok3 then
-																chosenBooster = "Field Dice"
-															end
-														end
-													end
-												end
-											else
-												ok4 = not glitter2 or glitter2.field ~= field
-
-												if ok4 then
-													chosenBooster = "Glitter"
-												else
-													time3 = glitter2.time
-													ok4 = not not (os.time() - time3 > 905)
-
-													if ok4 then
-														chosenBooster = "Glitter"
-													elseif
-														not (
-															not fieldDice
-															or not (not usedice or not not (os.time() - usedice > 2))
-														)
-													then
-														ok2 = not dice1field
-
-														if ok2 then
-															chosenBooster = "Field Dice"
-														else
-															time = dice1field.time
-															ok2 = os.time() - time > 720
-
-															if ok2 then
-																chosenBooster = "Field Dice"
-															elseif dice1field.field ~= field then
-																ok3 = not dice2field
-
-																if not ok3 then
-																	time2 = dice2field.time
-																	ok3 = os.time() - time2 > 720
-																		or dice2field.field1 ~= field
-																			and dice2field.field2 ~= field
-																end
-
-																if ok3 then
-																	chosenBooster = "Field Dice"
-																end
-															end
-														end
-													end
-												end
-											end
-										elseif
-											not glitter
-											or not (
-												(not usedice or not not (os.time() - usedice > 2))
-												and (not loaded or not not (os.time() - loaded > 120))
-												and not (not fieldDice and not loadedDice)
-											)
-										then
-											if
-												not (
-													not fieldDice
-													or not (not usedice or not not (os.time() - usedice > 2))
-												)
-											then
-												ok2 = not dice1field
-
-												if ok2 then
-													chosenBooster = "Field Dice"
-												else
-													time = dice1field.time
-													ok2 = os.time() - time > 720
-
-													if ok2 then
-														chosenBooster = "Field Dice"
-													elseif dice1field.field ~= field then
-														ok3 = not dice2field
-
-														if not ok3 then
-															time2 = dice2field.time
-															ok3 = os.time() - time2 > 720
-																or dice2field.field1 ~= field
-																	and dice2field.field2 ~= field
-														end
-
-														if ok3 then
-															chosenBooster = "Field Dice"
-														end
-													end
-												end
-											end
-										else
-											ok4 = not glitter2 or glitter2.field ~= field
-
-											if ok4 then
-												chosenBooster = "Glitter"
-											else
-												time3 = glitter2.time
-												ok4 = not not (os.time() - time3 > 905)
-
-												if ok4 then
-													chosenBooster = "Glitter"
-												elseif
-													not (
-														not fieldDice
-														or not (not usedice or not not (os.time() - usedice > 2))
-													)
-												then
-													ok2 = not dice1field
-
-													if ok2 then
-														chosenBooster = "Field Dice"
-													else
-														time = dice1field.time
-														ok2 = os.time() - time > 720
-
-														if ok2 then
-															chosenBooster = "Field Dice"
-														elseif dice1field.field ~= field then
-															ok3 = not dice2field
-
-															if not ok3 then
-																time2 = dice2field.time
-																ok3 = os.time() - time2 > 720
-																	or dice2field.field1 ~= field
-																		and dice2field.field2 ~= field
-															end
-
-															if ok3 then
-																chosenBooster = "Field Dice"
-															end
-														end
-													end
-												end
-											end
-										end
-									elseif
-										not glitter
-										or not (
-											(not usedice or not not (os.time() - usedice > 2))
-											and (not loaded or not not (os.time() - loaded > 120))
-											and not (not fieldDice and not loadedDice)
-										)
-									then
-										if
-											not (
-												not fieldDice or not (not usedice or not not (os.time() - usedice > 2))
-											)
-										then
-											ok2 = not dice1field
-
-											if ok2 then
-												chosenBooster = "Field Dice"
-											else
-												time = dice1field.time
-												ok2 = os.time() - time > 720
-
-												if ok2 then
-													chosenBooster = "Field Dice"
-												elseif dice1field.field ~= field then
-													ok3 = not dice2field
-
-													if not ok3 then
-														time2 = dice2field.time
-														ok3 = os.time() - time2 > 720
-															or dice2field.field1 ~= field
-																and dice2field.field2 ~= field
-													end
-
-													if ok3 then
-														chosenBooster = "Field Dice"
-													end
-												end
-											end
-										end
-									elseif not glitter2 or glitter2.field ~= field then
-										chosenBooster = "Glitter"
-									else
-										time3 = glitter2.time
-
-										if os.time() - time3 > 905 then
-											chosenBooster = "Glitter"
-										elseif
-											not (
-												not fieldDice or not (not usedice or not not (os.time() - usedice > 2))
-											)
-										then
-											if not dice1field then
-												chosenBooster = "Field Dice"
-											else
-												time = dice1field.time
-
-												if os.time() - time > 720 then
-													chosenBooster = "Field Dice"
-												elseif dice1field.field ~= field then
-													ok3 = not dice2field
-
-													if not ok3 then
-														time2 = dice2field.time
-														ok3 = os.time() - time2 > 720
-															or dice2field.field1 ~= field
-																and dice2field.field2 ~= field
-													end
-
-													if ok3 then
-														chosenBooster = "Field Dice"
-													end
-												end
-											end
-										end
-									end
-								elseif context.inventory():Has({ ["Loaded Dice"] = 1 }, true) then
-									chosenBooster = "Loaded Dice"
-								elseif
-									not glitter
-									or not (
-										(not usedice or not not (os.time() - usedice > 2))
-										and (not loaded or not not (os.time() - loaded > 120))
-										and not (not fieldDice and not loadedDice)
-									)
-								then
-									if
-										not (not fieldDice or not (not usedice or not not (os.time() - usedice > 2)))
-									then
-										ok2 = not dice1field
-
-										if ok2 then
-											chosenBooster = "Field Dice"
-										else
-											time = dice1field.time
-											ok2 = os.time() - time > 720
-
-											if ok2 then
-												chosenBooster = "Field Dice"
-											elseif dice1field.field ~= field then
-												ok3 = not dice2field
-
-												if not ok3 then
-													time2 = dice2field.time
-													ok3 = os.time() - time2 > 720
-														or dice2field.field1 ~= field and dice2field.field2 ~= field
-												end
-
-												if ok3 then
-													chosenBooster = "Field Dice"
-												end
-											end
-										end
-									end
-								else
-									ok4 = not glitter2 or glitter2.field ~= field
-
-									if ok4 then
-										chosenBooster = "Glitter"
-									else
-										time3 = glitter2.time
-										ok4 = not not (os.time() - time3 > 905)
-
-										if ok4 then
-											chosenBooster = "Glitter"
-										elseif
-											not (
-												not fieldDice or not (not usedice or not not (os.time() - usedice > 2))
-											)
-										then
-											ok2 = not dice1field
-
-											if ok2 then
-												chosenBooster = "Field Dice"
-											else
-												time = dice1field.time
-												ok2 = os.time() - time > 720
-
-												if ok2 then
-													chosenBooster = "Field Dice"
-												elseif dice1field.field ~= field then
-													ok3 = not dice2field
-
-													if not ok3 then
-														time2 = dice2field.time
-														ok3 = os.time() - time2 > 720
-															or dice2field.field1 ~= field
-																and dice2field.field2 ~= field
-													end
-
-													if ok3 then
-														chosenBooster = "Field Dice"
-													end
-												end
-											end
-										end
-									end
-								end
-							end
-						else
-							chosenBooster = "Loaded Dice"
-						end
-					end
-
-					if
-						chosenBooster == "Loaded Dice"
-						or not (
-							not chosenBooster
-							or not context.inventory():Has({ Glitter = 1, ["Field Dice"] = 1 }, true, true)
-						)
-					then
-						if chosenBooster == "Glitter" or chosenBooster == "Loaded Dice" then
-							context.setField(field)
-							context.goToField()
-						end
-
-						context.logger().log("Using item:", chosenBooster)
-
-						if context.inventory():Use(chosenBooster) then
-							if chosenBooster == "Field Dice" then
-								context.cache().Materials.usedice = os.time()
-								context.saveConfig(true)
-							elseif chosenBooster ~= "Loaded Dice" then
-								if chosenBooster == "Glitter" or remainingBoost < 1 then
-									context.cache().Materials.glitter = { field = field, time = os.time() }
-									context.saveConfig(true)
-									task.wait(1)
-								end
-							else
-								context.cache().Materials.usedice = os.time()
-								context.cache().Materials.loaded = os.time()
-								context.saveConfig(true)
-								task.wait(1)
-							end
-						end
-					end
-				end
-			end
-		else
-			for k, field in pairs(context.buffs().Fields) do
+	local maintain = createMaintainer(context)
+
+	local function pickBoostedField(checkOnly, maintainBoost)
+		if checkOnly then
+			for k, field in pairs(table.clone(context.buffs().Fields)) do
 				local tonumber_ = tonumber
 				local amountText = string.gsub(field.Text.Text, "x", "")
 				if
@@ -43088,13 +41561,502 @@ return function(context)
 					return true
 				end
 			end
+		elseif maintainBoost then
+			maintain(false)
+		else
+			local candidates = {}
+
+			if context.cfg().toys.farmwinds then
+				for k, wind in pairs(context.buffs().Winds) do
+					if not context.cfg().toys.windsblacklist or not context.cfg().toys.windsblacklist[k] then
+						table.insert(candidates, { field = k, amount = wind, wind = true })
+					end
+				end
+			end
+
+			if context.cfg().boosters.enabled2 then
+				for k, field in pairs(table.clone(context.buffs().Fields)) do
+					local tonumber_ = tonumber
+					local amountText = string.gsub(field.Text.Text, "x", "")
+					local boostAmount = tonumber_(amountText) or 1
+
+					if
+						context.cfg().boosters.min <= boostAmount
+						and (not context.cfg().boosters.fieldsblacklist or not context.cfg().boosters.fieldsblacklist[k])
+						and (k ~= "Coconut Field" or context.mobCooldown(context.monsterSpawners().CoconutCrab))
+					then
+						table.insert(candidates, { field = k, amount = boostAmount })
+					end
+				end
+			end
+
+			table.sort(candidates, function(entryA, entryB)
+				local amount = entryA.amount
+				local amount2 = entryB.amount
+
+				if not entryA.wind then
+					amount += 10
+				end
+
+				if not entryB.wind then
+					amount2 += 10
+				end
+
+				if amount == amount2 then
+					if
+						entryA.field == "Pepper Patch"
+						or entryA.field == "Coconut Field"
+						or entryA.field == "Pine Tree Forest"
+					then
+						amount += 3
+					elseif entryA.field ~= "Rose Field" then
+						if entryA.field == "Strawberry Field" then
+							amount += 1
+						end
+					else
+						amount += 2
+					end
+
+					if
+						entryB.field == "Pepper Patch"
+						or entryB.field == "Coconut Field"
+						or entryB.field == "Pine Tree Forest"
+					then
+						amount2 += 3
+					elseif entryB.field ~= "Rose Field" then
+						if entryB.field == "Strawberry Field" then
+							amount2 += 1
+						end
+					else
+						amount2 += 2
+					end
+				end
+
+				return amount > amount2
+			end)
+
+			local bestCandidate = candidates[1]
+
+			if bestCandidate then
+				context.setField(bestCandidate.field)
+			end
 		end
 	end
-	return pickBoostedField
+
+	return pickBoostedField, function()
+		return maintain(true)
+	end, function()
+		return maintain(false, true)
+	end
 end
 
 end
 __ratlas_modules[61] = function()
+local chooseItem = __ratlas_require(62)
+
+local boosterFields = {
+	["Field Booster"] = {
+		["Sunflower Field"] = true,
+		["Dandelion Field"] = true,
+		["Spider Field"] = true,
+		["Clover Field"] = true,
+		["Pineapple Patch"] = true,
+		["Pumpkin Patch"] = true,
+		["Cactus Field"] = true,
+	},
+	["Blue Field Booster"] = {
+		["Blue Flower Field"] = true,
+		["Bamboo Field"] = true,
+		["Pine Tree Forest"] = true,
+		["Stump Field"] = true,
+	},
+	["Red Field Booster"] = {
+		["Mushroom Field"] = true,
+		["Strawberry Field"] = true,
+		["Rose Field"] = true,
+		["Pepper Patch"] = true,
+	},
+}
+
+local boosters = { "Field Booster", "Blue Field Booster", "Red Field Booster" }
+local sources = {
+	"Field Booster",
+	"Blue Field Booster",
+	"Red Field Booster",
+	"Loaded Dice",
+	"Smooth Dice",
+	"Field Dice",
+	"Glitter",
+}
+local fieldPriority = {
+	["Pepper Patch"] = 3,
+	["Coconut Field"] = 3,
+	["Pine Tree Forest"] = 3,
+	["Rose Field"] = 2,
+	["Strawberry Field"] = 1,
+}
+
+return function(context)
+	local lastUsed = {}
+	local activeThread
+	local nextCheck = 0
+	local pending
+
+	local function enabled()
+		local cfg = context.cfg()
+		local rbcTask = context.state().rbcTask
+		return cfg.autofarm.enabled
+			and cfg.toys.enabled
+			and cfg.boosters.enabled2
+			and cfg.boosters.allowed
+			and not context.state().stop
+			and (not rbcTask or coroutine.status(rbcTask) == "dead")
+			and not context.gameApi():IsRbcRoundRunning()
+	end
+
+	local function allowedField(name)
+		local blacklist = context.cfg().boosters.fieldsblacklist
+		return context.availableFields()[name]
+			and (not blacklist or not blacklist[name])
+			and (name ~= "Coconut Field" or context.mobCooldown(context.monsterSpawners().CoconutCrab))
+	end
+
+	local function readBoosts()
+		local list = {}
+		local all = {}
+		local api = context.gameApi()
+
+		for field, tile in pairs(table.clone(context.buffs().Fields)) do
+			local start, amount = context.secureCall()(api.BuffInfo, field .. " Boost")
+			if not start or not amount then
+				return
+			end
+
+			local boost = { field = field, start = start, amount = amount, percent = tile.Percent.Size.Y.Scale }
+			all[field] = boost
+			if allowedField(field) then
+				table.insert(list, boost)
+			end
+		end
+
+		local mainField = context.cfg().autofarm.field1
+		table.sort(list, function(a, b)
+			if a.amount ~= b.amount then
+				return a.amount > b.amount
+			end
+			local aPriority = if a.field == mainField then 4 else fieldPriority[a.field] or 0
+			local bPriority = if b.field == mainField then 4 else fieldPriority[b.field] or 0
+			return aPriority > bPriority
+		end)
+
+		return all, list[1]
+	end
+
+	local function boostChanged(previous, current)
+		for field, boost in pairs(current) do
+			local old = previous[field]
+			if not old or boost.start > old.start or boost.amount > old.amount then
+				return true
+			end
+		end
+	end
+
+	local function waitForBoost(previous)
+		local deadline = os.clock() + 5
+		repeat
+			task.wait(0.1)
+			if not enabled() then
+				return
+			end
+			local current = readBoosts()
+			if current and boostChanged(previous, current) then
+				return
+			end
+		until os.clock() >= deadline
+	end
+
+	local function boostSource(boost, times, toyTimes)
+		local source
+		local latest
+		for _, name in ipairs(sources) do
+			local isBooster = boosterFields[name] ~= nil
+			local time = if isBooster then toyTimes[name] else times[name]
+			if
+				time
+				and math.abs(boost.start - time) < (if isBooster then 4 else 1)
+				and (not latest or time > latest)
+			then
+				source = name
+				latest = time
+			end
+		end
+		return source
+	end
+
+	local function chooseBooster(boost, instantOnly)
+		local cfg = context.cfg()
+		local origin = context.getRootPart().Position
+		local chosen
+		local bestDistance
+
+		for _, name in ipairs(boosters) do
+			local available = cfg.boosters.allowed[name]
+				and (name ~= "Field Booster" or context.state().bees >= 25)
+				and (name ~= "Blue Field Booster" or context.state().bluehq)
+				and (name ~= "Red Field Booster" or context.state().redhq and context.state().bees >= 15)
+			local matches = boost and boosterFields[name][boost.field]
+			if available and not boost then
+				for field in pairs(boosterFields[name]) do
+					if allowedField(field) then
+						matches = true
+						break
+					end
+				end
+			end
+
+			if available and matches and context.toyUse():Do(name, true) then
+				if instantOnly then
+					return name
+				end
+				local target = workspace.Toys[name].Platform.Position
+				local path = context.findPath(origin, target, cfg.vars.cannon)
+				if path then
+					local distance = 0
+					local previous = origin
+					for _, step in ipairs(path) do
+						distance += (step.Position - previous).Magnitude
+						previous = step.Position
+					end
+					if not bestDistance or distance < bestDistance then
+						chosen = name
+						bestDistance = distance
+					end
+				end
+			end
+		end
+
+		return chosen
+	end
+
+	local function chooseForBoost(boost)
+		local stats = context.gameApi():Cache()
+		local times = table.clone(stats.PlayerActiveTimes or {})
+		for name, used in pairs(lastUsed) do
+			if not times[name] or times[name] < used then
+				times[name] = used
+			end
+		end
+		if boost then
+			boost.source = boostSource(boost, times, stats.ToyTimes or {})
+		end
+
+		return chooseItem(boost, context.cfg().boosters, times, function(name)
+			return context.inventory():Has({ [name] = 1 }, true, true)
+		end, os.time())
+	end
+
+	local function maintain(instantOnly)
+		local all, boost = readBoosts()
+		if not all then
+			return
+		end
+		if pending then
+			if os.clock() < pending.deadline and not boostChanged(pending.boosts, all) then
+				return
+			end
+			pending = nil
+		end
+
+		local settings = context.cfg().boosters
+		local missing = settings.wanted - (boost and boost.amount or 0)
+		if missing > 0 then
+			local booster = chooseBooster(boost, instantOnly)
+			if booster then
+				if instantOnly then
+					return "travel"
+				elseif enabled() and context.cfg().boosters.allowed[booster] then
+					context.toyUse():Do(booster)
+					waitForBoost(all)
+				end
+				return
+			end
+		end
+
+		local item = chooseForBoost(boost)
+		if not item then
+			return
+		end
+		if instantOnly and (item == "Loaded Dice" or item == "Glitter") then
+			return "travel"
+		end
+
+		if not enabled() or not context.cfg().boosters.allowed[item] then
+			return
+		end
+		local targetField
+		if item == "Loaded Dice" or item == "Glitter" then
+			targetField = boost and boost.field or context.cfg().autofarm.field1
+			if not allowedField(targetField) then
+				return
+			end
+			context.setField(targetField)
+			context.goToField()
+			if not enabled() then
+				return
+			end
+			local current, currentBoost = readBoosts()
+			if
+				not current
+				or not enabled()
+				or boost and (not currentBoost or currentBoost.field ~= boost.field or currentBoost.start ~= boost.start or currentBoost.amount ~= boost.amount)
+				or not boost and currentBoost
+				or chooseForBoost(currentBoost) ~= item
+			then
+				return
+			end
+			all = current
+		end
+
+		if not enabled() or not context.cfg().boosters.allowed[item] then
+			return
+		end
+		if targetField and not allowedField(targetField) then
+			return
+		end
+		context.logger().log("Using item:", item)
+		if context.inventory():Use(item) then
+			lastUsed[item] = os.time()
+			if instantOnly then
+				pending = { boosts = all, deadline = os.clock() + 5 }
+			else
+				waitForBoost(all)
+			end
+		end
+	end
+
+	return function(instantOnly, force)
+		if not force and os.clock() < nextCheck or not enabled() then
+			return
+		end
+		if activeThread and coroutine.status(activeThread) ~= "dead" then
+			return
+		end
+		nextCheck = os.clock() + 1
+		activeThread = coroutine.running()
+		local ok, result = pcall(maintain, instantOnly)
+		activeThread = nil
+		if not ok then
+			error(result, 0)
+		end
+		return result
+	end
+end
+
+end
+__ratlas_modules[62] = function()
+return function(boost, settings, times, have, now)
+	local allowed = settings.allowed
+	local loaded = allowed["Loaded Dice"]
+	local smooth = allowed["Smooth Dice"]
+	local field = allowed["Field Dice"]
+	local glitter = allowed.Glitter
+	local wanted = settings.wanted - (boost and boost.amount or 0)
+	local source = boost and boost.source
+	local diceSource = source == "Field Dice" or source == "Smooth Dice" or source == "Loaded Dice"
+
+	local function ready(name, delay)
+		return not times[name] or now - times[name] > delay
+	end
+
+	local function canUse(name, delay)
+		return allowed[name] and ready(name, delay) and have(name)
+	end
+
+	if wanted == 0 and boost and (field or glitter) then
+		local minutes = boost.percent * 15
+		local seconds = minutes * 60
+		local fast = loaded or smooth
+		local late = fast and minutes < 0.5 or not fast and seconds < settings.dicetime
+		local fieldWindow = fast and minutes > 0.5 and minutes < 2
+			or not fast and boost.percent < 0.3 and settings.dicetime < seconds
+		local canGlitter = canUse("Glitter", 905)
+
+		if canGlitter and diceSource then
+			return late and "Glitter" or nil
+		end
+
+		local canField = canUse("Field Dice", 1)
+		local safeField = not diceSource or ready("Field Dice", 720)
+
+		if canField and fieldWindow and safeField then
+			return "Field Dice"
+		end
+
+		if canGlitter and late then
+			return "Glitter"
+		end
+
+		if canField and late and safeField then
+			return "Field Dice"
+		end
+
+		return
+	end
+
+	if wanted <= 0 or settings.required and wanted >= settings.wanted then
+		return
+	end
+
+	if loaded and not smooth and not field and not glitter and settings.wanted <= 3 and canUse("Loaded Dice", 2) then
+		return "Loaded Dice"
+	end
+
+	if not loaded and smooth and not field and not glitter and settings.wanted <= 2 and canUse("Smooth Dice", 2) then
+		return "Smooth Dice"
+	end
+
+	if
+		not loaded
+		and not smooth
+		and field
+		and not glitter
+		and canUse("Field Dice", 1)
+		and (settings.wanted == 1 or boost and boost.percent < 0.3)
+	then
+		return "Field Dice"
+	end
+
+	local safeDice = not diceSource
+		or ready("Field Dice", 720) and ready("Smooth Dice", 780) and ready("Loaded Dice", 780)
+
+	if loaded and wanted >= 3 and canUse("Loaded Dice", 2) and safeDice then
+		return "Loaded Dice"
+	end
+
+	if smooth and wanted >= 2 and canUse("Smooth Dice", 2) and safeDice then
+		return "Smooth Dice"
+	end
+
+	if not loaded and not smooth and not field and glitter and canUse("Glitter", 905) then
+		return "Glitter"
+	end
+
+	if
+		canUse("Glitter", 905)
+		and ready("Field Dice", 1)
+		and ready("Smooth Dice", 120)
+		and ready("Loaded Dice", 120)
+	then
+		return "Glitter"
+	end
+
+	if canUse("Field Dice", 1) and safeDice then
+		return "Field Dice"
+	end
+end
+
+end
+__ratlas_modules[63] = function()
 return function(context)
 	local tokenFilter = {
 		ignored = {
@@ -43612,7 +42574,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[62] = function()
+__ratlas_modules[64] = function()
 return function(getGameApi, getLogger, getSecureCall, RunService, gameGui)
 	return {
 		blacklist = {},
@@ -43814,7 +42776,7 @@ return function(getGameApi, getLogger, getSecureCall, RunService, gameGui)
 end
 
 end
-__ratlas_modules[63] = function()
+__ratlas_modules[65] = function()
 return function(context)
 	local handleAmuletPopup, autoStarAmulet, autoMoonAmulet
 
@@ -44194,7 +43156,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[64] = function()
+__ratlas_modules[66] = function()
 return function(context)
 	local skipDialog = function(dialog, v120, pickFirstOption)
 		local optionFrame = dialog.OptionFrame
@@ -44319,7 +43281,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[65] = function()
+__ratlas_modules[67] = function()
 return function(context)
 	local function claimHiveSlot(slotIndex)
 		local hive = workspace.Honeycombs:FindFirstChild("Hive" .. slotIndex)
@@ -44438,7 +43400,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[66] = function()
+__ratlas_modules[68] = function()
 return function(context)
 	local autoGiftedBasic, autoMutations, autoRoyalJelly
 
@@ -44977,7 +43939,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[67] = function()
+__ratlas_modules[69] = function()
 return function(context)
 	local discord = context.discord
 	local reportStatus
@@ -46950,7 +45912,7 @@ Content-Disposition: form-data; name="file[0]"; filename="image.png"
 end
 
 end
-__ratlas_modules[68] = function()
+__ratlas_modules[70] = function()
 return function(context)
 	local getTimer = context.getTimer
 	local setTimer = context.setTimer
@@ -47010,7 +45972,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[69] = function()
+__ratlas_modules[71] = function()
 return function(context)
 	local controls = context.controls
 	local reportStatus = context.reportStatus
@@ -47096,7 +46058,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[70] = function()
+__ratlas_modules[72] = function()
 return function(context)
 	local controls = context.controls
 
@@ -47161,7 +46123,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[71] = function()
+__ratlas_modules[73] = function()
 return function(farmState, context)
 	local function clearSprinklers()
 		farmState.field = nil
@@ -47300,7 +46262,7 @@ return function(farmState, context)
 end
 
 end
-__ratlas_modules[72] = function()
+__ratlas_modules[74] = function()
 return function(context)
 	local questTasks = context.questTasks
 	local threads = context.threads
@@ -47478,7 +46440,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[73] = function()
+__ratlas_modules[75] = function()
 return function()
 	local tokenPriority = {
 		autofarm = {
@@ -47572,7 +46534,7 @@ return function()
 end
 
 end
-__ratlas_modules[74] = function()
+__ratlas_modules[76] = function()
 return function(getConfig, getTracked, getCurrentField, getHumanoid, getFieldAt, isPathClear, distanceTo, lobByIcon)
 	return function(opts)
 		if
@@ -47638,20 +46600,20 @@ return function(getConfig, getTracked, getCurrentField, getHumanoid, getFieldAt,
 end
 
 end
-__ratlas_modules[75] = function()
+__ratlas_modules[77] = function()
 return function(context)
-	local canReachBubble = __ratlas_require(76)(context)
-	local pickFlameCluster = __ratlas_require(77)(context)
-	local pickOrdinary = __ratlas_require(78)(context, pickFlameCluster, canReachBubble)
-	local pickPrecise = __ratlas_require(79)(context)
-	local pickShower = __ratlas_require(80)(context)
-	local pickPetal = __ratlas_require(81)(context)
-	local pickBloom = __ratlas_require(82)(context)
-	local pickCoconut = __ratlas_require(83)(context)
-	local pickPuppyBall = __ratlas_require(84)(context)
-	local pickDigitalMorphs, pickDigitalMorphsFinal = __ratlas_require(85)(context)
-	local pickDigitalTokens, pickDigitalTokensFinal = __ratlas_require(86)(context)
-	local pickLootMode = __ratlas_require(87)(context, pickOrdinary, pickFlameCluster, canReachBubble)
+	local canReachBubble = __ratlas_require(78)(context)
+	local pickFlameCluster = __ratlas_require(79)(context)
+	local pickOrdinary = __ratlas_require(80)(context, pickFlameCluster, canReachBubble)
+	local pickPrecise = __ratlas_require(81)(context)
+	local pickShower = __ratlas_require(82)(context)
+	local pickPetal = __ratlas_require(83)(context)
+	local pickBloom = __ratlas_require(84)(context)
+	local pickCoconut = __ratlas_require(85)(context)
+	local pickPuppyBall = __ratlas_require(86)(context)
+	local pickDigitalMorphs, pickDigitalMorphsFinal = __ratlas_require(87)(context)
+	local pickDigitalTokens, pickDigitalTokensFinal = __ratlas_require(88)(context)
+	local pickLootMode = __ratlas_require(89)(context, pickOrdinary, pickFlameCluster, canReachBubble)
 	local targets = {
 		precise = pickPrecise,
 		shower = pickShower,
@@ -47664,10 +46626,10 @@ return function(context)
 		digitalMorphsFinal = pickDigitalMorphsFinal,
 		digitalTokensFinal = pickDigitalTokensFinal,
 	}
-	local pickActiveCombo = __ratlas_require(88)(context, targets, pickFlameCluster, canReachBubble)
+	local pickActiveCombo = __ratlas_require(90)(context, targets, pickFlameCluster, canReachBubble)
 	local pickRegular =
-		__ratlas_require(89)(context, targets, pickOrdinary, pickFlameCluster, canReachBubble)
-	local pickComboSearch = __ratlas_require(90)(context, targets, pickFlameCluster, canReachBubble)
+		__ratlas_require(91)(context, targets, pickOrdinary, pickFlameCluster, canReachBubble)
+	local pickComboSearch = __ratlas_require(92)(context, targets, pickFlameCluster, canReachBubble)
 
 	local function pickBaseTarget(opts, view)
 		local tracked = view or context.tracked()
@@ -47787,7 +46749,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[76] = function()
+__ratlas_modules[78] = function()
 return function(context)
 	return function(bubble, distance)
 		if bubble.Name ~= true or not bubble.End then
@@ -47806,7 +46768,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[77] = function()
+__ratlas_modules[79] = function()
 return function(context)
 	return function(opts, tracked)
 		local flameClusters = {}
@@ -47864,7 +46826,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[78] = function()
+__ratlas_modules[80] = function()
 return function(context, pickFlameCluster, canReachBubble)
 	return function(opts, tracked, autofarm, bestToken, fallbackToken, bestTarget)
 		local linkDistance, tokenIsCached, icon, tokenDistance, buffName, buffTimeLeft, buffTile, timerStart, timerDur, scale, cloudDistance, fuzzDistance, bubbleDistance, flameClusters, bestCluster, flameIsObject, joinedCluster, scorchingStacks, scale2, leafDistance
@@ -48210,7 +47172,7 @@ return function(context, pickFlameCluster, canReachBubble)
 end
 
 end
-__ratlas_modules[79] = function()
+__ratlas_modules[81] = function()
 return function(context)
 	return function(opts, tracked, autofarm, preciseCount, bestPrecise, scorchingStarAura, standInPrecise)
 		local precision, preciseMarkActive, preciseMarkCount, name, isPurpleMark, preciseKind, preciseDistance, precise2Kind, ownGroup, otherMark, sameGroupMark, precise2Distance
@@ -48359,7 +47321,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[80] = function()
+__ratlas_modules[82] = function()
 return function(context)
 	return function(opts, tracked, autofarm, bestTarget)
 		local showerWalkTime, start, showerArrival, showerScore
@@ -48396,7 +47358,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[81] = function()
+__ratlas_modules[83] = function()
 return function(context)
 	return function(opts, tracked, autofarm, bestTarget)
 		local petalDistance
@@ -48436,7 +47398,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[82] = function()
+__ratlas_modules[84] = function()
 return function(context)
 	return function(opts, tracked, bestBloom)
 		local Stem, bloomDistance
@@ -48466,7 +47428,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[83] = function()
+__ratlas_modules[85] = function()
 return function(context)
 	return function(opts, tracked, autofarm, bestTarget)
 		local coconutWalkTime, start6, coconutArrival, coconutScore
@@ -48514,7 +47476,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[84] = function()
+__ratlas_modules[86] = function()
 return function(context)
 	return function(opts, tracked, autofarm)
 		if
@@ -48544,7 +47506,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[85] = function()
+__ratlas_modules[87] = function()
 return function(context)
 	local function pickDigitalMorphs(opts, tracked, autofarm)
 		local target3, now, start3, target2, now2, start4
@@ -48642,7 +47604,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[86] = function()
+__ratlas_modules[88] = function()
 return function(context)
 	local function pickDigitalTokens(opts, tracked, autofarm, bestTarget)
 		local target, now3, start5, duped, match, icon2, dupedDistance
@@ -48742,7 +47704,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[87] = function()
+__ratlas_modules[89] = function()
 return function(context, pickOrdinary, pickFlameCluster, canReachBubble)
 	return function(opts, tracked, autofarm, bestToken, fallbackToken, bestTarget)
 		local linkDistance, tokenIsCached, icon, tokenDistance, buffName, buffTimeLeft, buffTile, timerStart, timerDur, scale, cloudDistance, fuzzDistance, bubbleDistance, scorchingStacks, scale2, leafDistance
@@ -49109,7 +48071,7 @@ return function(context, pickOrdinary, pickFlameCluster, canReachBubble)
 end
 
 end
-__ratlas_modules[88] = function()
+__ratlas_modules[90] = function()
 return function(context, targets, pickFlameCluster, canReachBubble)
 	local pickPrecise = targets.precise
 	local pickShower = targets.shower
@@ -50101,7 +49063,7 @@ return function(context, targets, pickFlameCluster, canReachBubble)
 end
 
 end
-__ratlas_modules[89] = function()
+__ratlas_modules[91] = function()
 return function(context, targets, pickOrdinary, pickFlameCluster, canReachBubble)
 	local pickPrecise = targets.precise
 	local pickShower = targets.shower
@@ -50502,7 +49464,7 @@ return function(context, targets, pickOrdinary, pickFlameCluster, canReachBubble
 end
 
 end
-__ratlas_modules[90] = function()
+__ratlas_modules[92] = function()
 return function(context, targets, pickFlameCluster, canReachBubble)
 	local pickPrecise = targets.precise
 	local pickShower = targets.shower
@@ -51514,7 +50476,7 @@ return function(context, targets, pickFlameCluster, canReachBubble)
 end
 
 end
-__ratlas_modules[91] = function()
+__ratlas_modules[93] = function()
 return function(context)
 	local farmPriorityMasks = {
 		["Combo Coconuts"] = { combococonuts = true, comboamount = true },
@@ -51725,7 +50687,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[92] = function()
+__ratlas_modules[94] = function()
 return function(context)
 	local collectObject, collectTarget
 
@@ -51816,7 +50778,7 @@ return function(context)
 		return true
 	end
 
-	local dodgePrecise, followPrecise, dodgeMarks, followMarks = __ratlas_require(93)(context)
+	local dodgePrecise, followPrecise, dodgeMarks, followMarks = __ratlas_require(95)(context)
 
 	local function fieldCorners()
 		local x = context.vector().X
@@ -52048,7 +51010,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[93] = function()
+__ratlas_modules[95] = function()
 return function(context)
 	local function buildAvoidGrid(v128)
 		local nodePositions = {}
@@ -52503,11 +51465,25 @@ return function(context)
 end
 
 end
-__ratlas_modules[94] = function()
+__ratlas_modules[96] = function()
 return function(context)
 	local farmStep, walkPattern, farmFor
 
-	farmStep = function(options)
+	farmStep = function(options, allowBoostTravel)
+		if not options.rbc then
+			local action = context.maintainBoostQuick()
+			local previousField = context.currentFieldName()
+			if action == "travel" and allowBoostTravel and previousField then
+				local ok, result = pcall(context.maintainBoostNow)
+				context.setField(previousField)
+				if not ok then
+					error(result, 0)
+				end
+				if context.cfg().autofarm.enabled and not context.state().stop then
+					context.goToField()
+				end
+			end
+		end
 		if
 			not context.collectTarget()(options)
 			and not options.ignoreflower
@@ -52664,7 +51640,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[95] = function()
+__ratlas_modules[97] = function()
 return function(context)
 	local setFacing
 
@@ -52979,7 +51955,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[96] = function()
+__ratlas_modules[98] = function()
 return function(context)
 	local controls = context.controls
 	local reportStatus = context.reportStatus
@@ -53108,7 +52084,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[97] = function()
+__ratlas_modules[99] = function()
 return function(context)
 	local localPlayer = context.localPlayer
 	local RunService = context.RunService
@@ -53196,7 +52172,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[98] = function()
+__ratlas_modules[100] = function()
 return function(context)
 	local findPlanter
 
@@ -53403,7 +52379,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[99] = function()
+__ratlas_modules[101] = function()
 return function(context)
 	local planterRewards
 
@@ -54829,7 +53805,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[100] = function()
+__ratlas_modules[102] = function()
 return function(context)
 	return function(useOptions)
 		for _, materialName in ipairs({
@@ -55176,7 +54152,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[101] = function()
+__ratlas_modules[103] = function()
 return function(context)
 	return function()
 		local antChallenge = workspace.Toys["Ant Challenge"]
@@ -55443,7 +54419,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[102] = function()
+__ratlas_modules[104] = function()
 return function(context)
 	local windShrine
 
@@ -55541,7 +54517,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[103] = function()
+__ratlas_modules[105] = function()
 return function(context)
 	local useBlender
 
@@ -55647,7 +54623,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[104] = function()
+__ratlas_modules[106] = function()
 return function(context)
 	context.toyUse().Do = function(toySelf, name, v141)
 		local toyObject, position2, toyText, toyColor, text2, matchedKey, timeText, timeDigits, hours, minutes, strippedText, colonCount, seconds, now, ok2, ok3, activateButton, text, v155, v156, v157, v158, v159, v160, v161, v162, v163, now2, v164, now3, options, now4, v166, v167, v168, minigameLayer, now5, GuiGrid, v169, now6, now7, ok4, result, now8, ok5, result2
@@ -56624,7 +55600,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[105] = function()
+__ratlas_modules[107] = function()
 return function(context)
 	return function(v139)
 		local value = context.localPlayer.CoreStats.Honey.Value
@@ -57025,7 +56001,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[106] = function()
+__ratlas_modules[108] = function()
 return function(context)
 	local function instantConvert()
 		if context.cfg().convert.instantType["Honey Wreath"] then
@@ -57143,7 +56119,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[107] = function()
+__ratlas_modules[109] = function()
 return function(context)
 	local shouldConvert
 	local convertHoney
@@ -58182,7 +57158,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[108] = function()
+__ratlas_modules[110] = function()
 return function(context)
 	local function findFirefly(recentlySeen)
 		local closestFirefly = nil
@@ -58314,7 +57290,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[109] = function()
+__ratlas_modules[111] = function()
 return function(context)
 	local function findPuffshroom(v118, v119, v120)
 		if
@@ -58682,7 +57658,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[110] = function()
+__ratlas_modules[112] = function()
 return function(context)
 	local function destroyTotems()
 		for totem, pending in pairs(context.tracked().totems) do
@@ -58816,7 +57792,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[111] = function()
+__ratlas_modules[113] = function()
 return function(context)
 	local function findSprout()
 		local v123 = {}
@@ -59131,7 +58107,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[112] = function()
+__ratlas_modules[114] = function()
 return function(context)
 	local killCommando
 
@@ -59524,7 +58500,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[113] = function()
+__ratlas_modules[115] = function()
 return function(context)
 	local function killMondo(v126, v127)
 		local mondo = context.tracked().mondo
@@ -59755,7 +58731,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[114] = function()
+__ratlas_modules[116] = function()
 return function(context)
 	local function killStumpSnail(v127)
 		if
@@ -59838,7 +58814,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[115] = function()
+__ratlas_modules[117] = function()
 return function(context)
 	return function(field, cloudPosition, skipWindy)
 		if cloudPosition then
@@ -59866,7 +58842,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[116] = function()
+__ratlas_modules[118] = function()
 return function(context)
 	local runCombatTasks
 	runCombatTasks = function()
@@ -60886,7 +59862,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[117] = function()
+__ratlas_modules[119] = function()
 return function(context)
 	local function fightFieldMobs(v132, v133)
 		local spawner = context.monsterSpawners()[v132]
@@ -61028,7 +60004,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[118] = function()
+__ratlas_modules[120] = function()
 return function(getConfig, getState, findPuffshroom, findSprout, runSpawner)
 	return function()
 		if
@@ -61087,7 +60063,7 @@ return function(getConfig, getState, findPuffshroom, findSprout, runSpawner)
 end
 
 end
-__ratlas_modules[119] = function()
+__ratlas_modules[121] = function()
 return function(getLogger)
 	return {
 		bond = {
@@ -61444,7 +60420,7 @@ return function(getLogger)
 end
 
 end
-__ratlas_modules[120] = function()
+__ratlas_modules[122] = function()
 return function(context)
 	local function claimNpcQuest(label)
 		local v134 = 0
@@ -61528,7 +60504,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[121] = function()
+__ratlas_modules[123] = function()
 return function(context)
 	local runAutoQuest
 	runAutoQuest = function(options)
@@ -63857,7 +62833,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[122] = function()
+__ratlas_modules[124] = function()
 return function(context)
 	local rbc
 	rbc = {
@@ -64212,7 +63188,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[123] = function()
+__ratlas_modules[125] = function()
 return function(context)
 	local rbcAmuletCheck
 	rbcAmuletCheck = function()
@@ -65789,7 +64765,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[124] = function()
+__ratlas_modules[126] = function()
 return function(context)
 	local function findPartyMob(targetField)
 		local partyMobTrackers = {
@@ -65953,16 +64929,16 @@ return function(context)
 end
 
 end
-__ratlas_modules[125] = function()
+__ratlas_modules[127] = function()
 return function(context)
-	local progression = __ratlas_require(126)()
-	progression.HatchEgg = __ratlas_require(127)(context)
-	progression.Handle = __ratlas_require(128)(context)
+	local progression = __ratlas_require(128)()
+	progression.HatchEgg = __ratlas_require(129)(context)
+	progression.Handle = __ratlas_require(130)(context)
 	return progression
 end
 
 end
-__ratlas_modules[126] = function()
+__ratlas_modules[128] = function()
 return function()
 	return {
 		default = {
@@ -66161,7 +65137,7 @@ return function()
 end
 
 end
-__ratlas_modules[127] = function()
+__ratlas_modules[129] = function()
 return function(context)
 	return function(progression, honeycomb, eggType)
 		if next(honeycomb) then
@@ -66274,7 +65250,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[128] = function()
+__ratlas_modules[130] = function()
 return function(context)
 	return function(progression)
 		if progression.time then
@@ -67209,7 +66185,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[129] = function()
+__ratlas_modules[131] = function()
 return function(context)
 	local function runFarmTasks()
 		if context.cfg().beesmas.roboparty then
@@ -67774,7 +66750,7 @@ return function(context)
 					or not (not autofarm.patternblacklist or not autofarm.patternblacklist[context.currentFieldName()])
 				then
 					if not autofarm.farmposenabled then
-						context.farmStep(options)
+						context.farmStep(options, true)
 					else
 						local farmposition = autofarm.farmposition
 						local x = context.vector().X
@@ -67821,7 +66797,7 @@ return function(context)
 
 						options.origin = origin
 						options.range = 40
-						context.farmStep(options)
+						context.farmStep(options, true)
 					end
 				else
 					context.walkPattern()
@@ -67843,7 +66819,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[130] = function()
+__ratlas_modules[132] = function()
 return function(
 	controls,
 	threads,
@@ -67922,7 +66898,7 @@ return function(
 end
 
 end
-__ratlas_modules[131] = function()
+__ratlas_modules[133] = function()
 return function(context)
 	if not isfolder("atlas") then
 		makefolder("atlas")
@@ -68005,7 +66981,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[132] = function()
+__ratlas_modules[134] = function()
 return function(context)
 	local folders = {
 		Fields = "FlowerZones",
@@ -68091,7 +67067,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[133] = function()
+__ratlas_modules[135] = function()
 return function(context)
 	local patternFolder, faceFolder, Puffshrooms, followFolder, Badges
 
@@ -68827,7 +67803,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[134] = function()
+__ratlas_modules[136] = function()
 return function(context)
 	do
 		local combat = context.controls.combat
@@ -69016,7 +67992,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[135] = function()
+__ratlas_modules[137] = function()
 return function(context)
 	do
 		local quests = context.controls.quests
@@ -69179,7 +68155,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[136] = function()
+__ratlas_modules[138] = function()
 return function(context)
 	do
 		local planters = context.controls.planters
@@ -69606,7 +68582,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[137] = function()
+__ratlas_modules[139] = function()
 return function(context)
 	local toys = context.controls.toys
 
@@ -69623,7 +68599,7 @@ return function(context)
 		local Stickers = toys.AddFolder("Stickers")
 		local conversionsSlider = nil
 		local whitelistDropdown = nil
-		Toys.AddSwitch("Auto Toys", nil, "toys", "enabled")
+		local autoToys = Toys.AddSwitch("Auto Toys", nil, "toys", "enabled")
 
 		Toys.AddSwitch("Allow Gather Interrupt", function(n)
 			if conversionsSlider then
@@ -69711,6 +68687,9 @@ return function(context)
 
 		Boosters.AddSwitch("Auto Boosters", function(n)
 			context.watchAlerts(n)
+			if n and not context.cfg().toys.enabled then
+				autoToys.Set(true)
+			end
 		end, "boosters", "enabled2")
 
 		Boosters.AddSwitch(
@@ -69735,12 +68714,14 @@ return function(context)
 			"Blue Field Booster",
 			"Red Field Booster",
 			"Loaded Dice",
+			"Smooth Dice",
 			"Field Dice",
 			"Glitter",
 		}, nil, nil, "boosters", "allowed", { Multiple = true })
 
 		Boosters.AddSlider("Minimum Field Boost To Farm", nil, 1, 4, "boosters", "min", { Left = true })
 		Boosters.AddSlider("Wanted Field Boost", nil, 1, 4, "boosters", "wanted", { Left = true })
+		Boosters.AddSlider("Min Time Left To Roll Dice", nil, 0, 120, "boosters", "dicetime", { Left = true })
 		Dispensers.AddSwitch("Auto Blueberry Dispenser", nil, "dispensers", "blueberry", { Group = true })
 		Dispensers.AddSwitch("Auto Honey Dispenser", nil, "dispensers", "honey", { Group = true })
 		Dispensers.AddSwitch("Auto Strawberry Dispenser", nil, "dispensers", "strawberry", { Group = true })
@@ -70474,7 +69455,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[138] = function()
+__ratlas_modules[140] = function()
 return function(context)
 	do
 		local rbcFolder = context.controls.rbc.AddFolder("Robo Bear Challenge")
@@ -70718,7 +69699,7 @@ more accurate dodging]],
 end
 
 end
-__ratlas_modules[139] = function()
+__ratlas_modules[141] = function()
 return function(context)
 	do
 		local webhook = context.controls.webhook
@@ -71002,7 +69983,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[140] = function()
+__ratlas_modules[142] = function()
 return function(context)
 	do
 		local config = context.controls.config
@@ -71283,7 +70264,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[141] = function()
+__ratlas_modules[143] = function()
 return function(context)
 	do
 		local debug_ = context.controls.debug
@@ -72073,7 +71054,7 @@ return function(context)
 end
 
 end
-__ratlas_modules[142] = function()
+__ratlas_modules[144] = function()
 return function(context)
 	local development = context.controls.dev.AddFolder("Development")
 	local waypoints = context.controls.dev.AddFolder("Waypoints", true)
@@ -73206,7 +72187,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 		local closePopups, claimHive, autoGiftedBasic, autoMutations, autoRoyalJelly, reportStatus, useToyTimed, farmState, nextMoveTime, tokenPriority
 		local patterns, pickTarget, collectObject, collectTarget, farmStep, walkPattern, farmFor, setFacing, equipAccessory, equipCollector
 		local getAggroMobs, findPlanter, planterRewards, useItems, doAntChallenge, windShrine, useBlender, useDispensers, bagPercent, shouldConvert
-		local convertHoney, farmFireflies
+		local convertHoney, farmFireflies, maintainBoostQuick, maintainBoostNow
 		live.buffs = function()
 			return buffs
 		end
@@ -73283,24 +72264,29 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				localPlayer = localPlayer,
 			})
 
-			pickBoostedField = __ratlas_require(60)({
+			pickBoostedField, maintainBoostQuick, maintainBoostNow = __ratlas_require(60)({
 				buffs = live.buffs,
-				cache = live.cache,
 				cfg = live.cfg,
+				gameApi = live.gameApi,
 				inventory = live.inventory,
 				logger = live.logger,
 				monsterSpawners = live.monsterSpawners,
+				secureCall = live.secureCall,
 				state = live.state,
+				availableFields = function()
+					return availableFields
+				end,
 				toyUse = function()
 					return toyUse
 				end,
+				findPath = findPath,
+				getRootPart = getRootPart,
 				goToField = goToField,
 				mobCooldown = mobCooldown,
-				saveConfig = saveConfig,
 				setField = setField,
 			})
 
-			tokenFilter, watchLocalFX = __ratlas_require(61)({
+			tokenFilter, watchLocalFX = __ratlas_require(63)({
 				tracked = live.tracked,
 				cfg = live.cfg,
 				state = live.state,
@@ -73323,7 +72309,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				end,
 			})
 
-			memoryMatch = __ratlas_require(62)(function()
+			memoryMatch = __ratlas_require(64)(function()
 				return gameApi
 			end, function()
 				return logger
@@ -73331,7 +72317,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				return secureCall
 			end, RunService, gameGui)
 
-			handleAmuletPopup, autoStarAmulet, autoMoonAmulet = __ratlas_require(63)({
+			handleAmuletPopup, autoStarAmulet, autoMoonAmulet = __ratlas_require(65)({
 				cfg = live.cfg,
 				gameApi = live.gameApi,
 				logger = live.logger,
@@ -73350,7 +72336,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				localPlayer = localPlayer,
 			})
 
-			skipDialog, closePopups = __ratlas_require(64)({
+			skipDialog, closePopups = __ratlas_require(66)({
 				buffs = live.buffs,
 				secureCall = live.secureCall,
 				ReplicatedStorage = ReplicatedStorage,
@@ -73363,7 +72349,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				memoryMatch = memoryMatch,
 			})
 
-			claimHive = __ratlas_require(65)({
+			claimHive = __ratlas_require(67)({
 				cfg = live.cfg,
 				state = live.state,
 				RunService = RunService,
@@ -73372,7 +72358,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				localPlayer = localPlayer,
 			})
 
-			autoGiftedBasic, autoMutations, autoRoyalJelly = __ratlas_require(66)({
+			autoGiftedBasic, autoMutations, autoRoyalJelly = __ratlas_require(68)({
 				cfg = live.cfg,
 				state = live.state,
 				ui = function()
@@ -73390,7 +72376,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				locations = locations,
 			})
 
-			reportStatus = __ratlas_require(67)({
+			reportStatus = __ratlas_require(69)({
 				honeyStats = function()
 					return honeyStats
 				end,
@@ -73425,7 +72411,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 			})
 
 			do
-				local stickerPrinter = __ratlas_require(68)({
+				local stickerPrinter = __ratlas_require(70)({
 					cfg = live.cfg,
 					gameApi = live.gameApi,
 					ui = function()
@@ -73441,7 +72427,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 					input = input,
 				})
 
-				useToyTimed = __ratlas_require(69)({
+				useToyTimed = __ratlas_require(71)({
 					cfg = live.cfg,
 					gameApi = live.gameApi,
 					ui = function()
@@ -73458,7 +72444,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 					goTo = goTo,
 				})
 
-				local discardStickers = __ratlas_require(70)({
+				local discardStickers = __ratlas_require(72)({
 					cfg = live.cfg,
 					gameApi = live.gameApi,
 					ui = function()
@@ -73471,7 +72457,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				})
 
 				farmState = {}
-				__ratlas_require(71)(farmState, {
+				__ratlas_require(73)(farmState, {
 					cfg = live.cfg,
 					currentField = live.currentField,
 					currentFieldName = function()
@@ -73500,7 +72486,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 					walkTo = walkTo,
 				})
 
-				__ratlas_require(72)({
+				__ratlas_require(74)({
 					cfg = live.cfg,
 					currentField = live.currentField,
 					tracked = live.tracked,
@@ -73515,9 +72501,9 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				local touchedMarks = {}
 
 				local buffNames
-				tokenPriority, patterns, buffNames = __ratlas_require(73)()
+				tokenPriority, patterns, buffNames = __ratlas_require(75)()
 
-				local pickLob = __ratlas_require(74)(function()
+				local pickLob = __ratlas_require(76)(function()
 					return cfg
 				end, function()
 					return tracked
@@ -73525,7 +72511,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 					return currentField
 				end, getHumanoid, getFieldAt, isPathClear, distanceTo, lobByIcon)
 
-				local pickBaseTarget = __ratlas_require(75)({
+				local pickBaseTarget = __ratlas_require(77)({
 					cfg = live.cfg,
 					tracked = live.tracked,
 					state = live.state,
@@ -73552,7 +72538,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 					pickLob = pickLob,
 				})
 
-				pickTarget = __ratlas_require(91)({
+				pickTarget = __ratlas_require(93)({
 					cfg = live.cfg,
 					state = live.state,
 					tracked = live.tracked,
@@ -73567,7 +72553,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 					tokenPriority = tokenPriority,
 				})
 
-				collectObject, collectTarget = __ratlas_require(92)({
+				collectObject, collectTarget = __ratlas_require(94)({
 					buffs = live.buffs,
 					cfg = live.cfg,
 					collectObject = function()
@@ -73596,8 +72582,12 @@ local function runRatlas(selectedConfigName, selectedConfig)
 					touchedMarks = touchedMarks,
 				})
 
-				farmStep, walkPattern, farmFor = __ratlas_require(94)({
+				farmStep, walkPattern, farmFor = __ratlas_require(96)({
 					cfg = live.cfg,
+					state = live.state,
+					currentFieldName = function()
+						return currentFieldName
+					end,
 					collectTarget = function()
 						return collectTarget
 					end,
@@ -73620,13 +72610,17 @@ local function runRatlas(selectedConfigName, selectedConfig)
 					distanceTo = distanceTo,
 					getHumanoid = getHumanoid,
 					getRootPart = getRootPart,
+					goToField = goToField,
+					maintainBoostNow = maintainBoostNow,
+					maintainBoostQuick = maintainBoostQuick,
 					patterns = patterns,
 					questTasks = questTasks,
 					randomFieldPosition = randomFieldPosition,
+					setField = setField,
 					walkTo = walkTo,
 				})
 
-				setFacing = __ratlas_require(95)({
+				setFacing = __ratlas_require(97)({
 					buffs = live.buffs,
 					cfg = live.cfg,
 					position = function()
@@ -73644,7 +72638,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 					threads = threads,
 				})
 
-				equipAccessory, equipCollector = __ratlas_require(96)({
+				equipAccessory, equipCollector = __ratlas_require(98)({
 					gameApi = live.gameApi,
 					logger = live.logger,
 					handlers = function()
@@ -73658,7 +72652,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 					localPlayer = localPlayer,
 				})
 
-				getAggroMobs = __ratlas_require(97)({
+				getAggroMobs = __ratlas_require(99)({
 					tracked = live.tracked,
 					position = function()
 						return position
@@ -73675,7 +72669,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 
 				local harvestPlanter, plantMonthly, pickPlanterField
 				findPlanter, harvestPlanter, plantMonthly, pickPlanterField =
-					__ratlas_require(98)({
+					__ratlas_require(100)({
 						availableFields = function()
 							return availableFields
 						end,
@@ -73703,7 +72697,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 						walkTo = walkTo,
 					})
 
-				planterRewards = __ratlas_require(99)({
+				planterRewards = __ratlas_require(101)({
 					cfg = live.cfg,
 					tracked = live.tracked,
 					inventory = live.inventory,
@@ -73727,7 +72721,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 					saveConfig = saveConfig,
 				})
 
-				useItems = __ratlas_require(100)({
+				useItems = __ratlas_require(102)({
 					buffs = live.buffs,
 					cache = live.cache,
 					cfg = live.cfg,
@@ -73737,7 +72731,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 					saveConfig = saveConfig,
 				})
 
-				doAntChallenge = __ratlas_require(101)({
+				doAntChallenge = __ratlas_require(103)({
 					buffs = live.buffs,
 					cfg = live.cfg,
 					gameApi = live.gameApi,
@@ -73777,7 +72771,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 					useItems = useItems,
 				})
 
-				windShrine = __ratlas_require(102)({
+				windShrine = __ratlas_require(104)({
 					cfg = live.cfg,
 					gameApi = live.gameApi,
 					inventory = live.inventory,
@@ -73790,7 +72784,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 					setTimer = setTimer,
 				})
 
-				useBlender = __ratlas_require(103)({
+				useBlender = __ratlas_require(105)({
 					cfg = live.cfg,
 					gameApi = live.gameApi,
 					inventory = live.inventory,
@@ -73949,13 +72943,13 @@ local function runRatlas(selectedConfigName, selectedConfig)
 					stickerPrinter = stickerPrinter,
 				}
 
-				__ratlas_require(104)(toyContext)
-				useDispensers = __ratlas_require(105)(toyContext)
+				__ratlas_require(106)(toyContext)
+				useDispensers = __ratlas_require(107)(toyContext)
 			end
 
 			do
 				local instantConvert, getHiveBalloon
-				instantConvert, bagPercent, getHiveBalloon = __ratlas_require(106)({
+				instantConvert, bagPercent, getHiveBalloon = __ratlas_require(108)({
 					cache = live.cache,
 					cfg = live.cfg,
 					currentField = live.currentField,
@@ -73972,7 +72966,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 					localPlayer = localPlayer,
 				})
 
-				shouldConvert, convertHoney = __ratlas_require(107)({
+				shouldConvert, convertHoney = __ratlas_require(109)({
 					cfg = live.cfg,
 					cache = live.cache,
 					buffs = live.buffs,
@@ -74004,7 +72998,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				})
 			end
 
-			farmFireflies = __ratlas_require(108)({
+			farmFireflies = __ratlas_require(110)({
 				availableFields = function()
 					return availableFields
 				end,
@@ -74030,7 +73024,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 			})
 		end
 
-		local findPuffshroom, farmPuffshroom = __ratlas_require(109)({
+		local findPuffshroom, farmPuffshroom = __ratlas_require(111)({
 			cfg = live.cfg,
 			tracked = live.tracked,
 			buffs = live.buffs,
@@ -74057,7 +73051,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 			farmFor = farmFor,
 		})
 
-		local destroyTotems = __ratlas_require(110)({
+		local destroyTotems = __ratlas_require(112)({
 			cfg = live.cfg,
 			tracked = live.tracked,
 			RunService = RunService,
@@ -74080,7 +73074,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 		local autofarmLoop
 
 		do
-			local findSprout, farmSprouts = __ratlas_require(111)({
+			local findSprout, farmSprouts = __ratlas_require(113)({
 				cfg = live.cfg,
 				inventory = live.inventory,
 				logger = live.logger,
@@ -74107,7 +73101,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 
 			local killCommando
 
-			killCommando = __ratlas_require(112)({
+			killCommando = __ratlas_require(114)({
 				cfg = live.cfg,
 				logger = live.logger,
 				monsterSpawners = live.monsterSpawners,
@@ -74145,7 +73139,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				useItems = useItems,
 			})
 
-			local killMondo = __ratlas_require(113)({
+			local killMondo = __ratlas_require(115)({
 				cfg = live.cfg,
 				currentField = live.currentField,
 				logger = live.logger,
@@ -74172,7 +73166,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				useItems = useItems,
 			})
 
-			local killStumpSnail = __ratlas_require(114)({
+			local killStumpSnail = __ratlas_require(116)({
 				cfg = live.cfg,
 				monsterSpawners = live.monsterSpawners,
 				state = live.state,
@@ -74193,13 +73187,13 @@ local function runRatlas(selectedConfigName, selectedConfig)
 			local runCombatTasks, runMobTasks, runAutoQuest
 
 			do
-				local hasWindyBeeOrCloud = __ratlas_require(115)({
+				local hasWindyBeeOrCloud = __ratlas_require(117)({
 					cfg = live.cfg,
 					tracked = live.tracked,
 					getFieldAt = getFieldAt,
 				})
 
-				runCombatTasks = __ratlas_require(116)({
+				runCombatTasks = __ratlas_require(118)({
 					cfg = live.cfg,
 					tracked = live.tracked,
 					toyUse = function()
@@ -74247,7 +73241,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 					tokenPriority = tokenPriority,
 				})
 
-				local fightFieldMobs = __ratlas_require(117)({
+				local fightFieldMobs = __ratlas_require(119)({
 					availableFields = function()
 						return availableFields
 					end,
@@ -74270,17 +73264,17 @@ local function runRatlas(selectedConfigName, selectedConfig)
 					walkTo = walkTo,
 				})
 
-				runMobTasks = __ratlas_require(118)(function()
+				runMobTasks = __ratlas_require(120)(function()
 					return cfg
 				end, function()
 					return state
 				end, findPuffshroom, findSprout, fightFieldMobs)
 
-				questData = __ratlas_require(119)(function()
+				questData = __ratlas_require(121)(function()
 					return logger
 				end)
 
-				local claimNpcQuest = __ratlas_require(120)({
+				local claimNpcQuest = __ratlas_require(122)({
 					cfg = live.cfg,
 					gameApi = live.gameApi,
 					logger = live.logger,
@@ -74296,7 +73290,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 					skipDialog = skipDialog,
 				})
 
-				runAutoQuest = __ratlas_require(121)({
+				runAutoQuest = __ratlas_require(123)({
 					questData = function()
 						return questData
 					end,
@@ -74350,7 +73344,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				})
 			end
 
-			local rbc = __ratlas_require(122)({
+			local rbc = __ratlas_require(124)({
 				cfg = live.cfg,
 				currentField = live.currentField,
 				logger = live.logger,
@@ -74380,7 +73374,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 
 			local rbcAmuletCheck
 
-			rbcAmuletCheck = __ratlas_require(123)({
+			rbcAmuletCheck = __ratlas_require(125)({
 				cfg = live.cfg,
 				inventory = live.inventory,
 				toyUse = function()
@@ -74439,7 +73433,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				skipDialog = skipDialog,
 			})
 
-			local doRoboParty = __ratlas_require(124)({
+			local doRoboParty = __ratlas_require(126)({
 				availableFields = function()
 					return availableFields
 				end,
@@ -74463,7 +73457,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				useItems = useItems,
 			})
 
-			remoteData = __ratlas_require(125)({
+			remoteData = __ratlas_require(127)({
 				cfg = live.cfg,
 				gameApi = live.gameApi,
 				handlers = function()
@@ -74498,7 +73492,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 				useBlender = useBlender,
 			})
 
-			local runFarmTasks = __ratlas_require(129)({
+			local runFarmTasks = __ratlas_require(131)({
 				cfg = live.cfg,
 				state = live.state,
 				tracked = live.tracked,
@@ -74578,13 +73572,17 @@ local function runRatlas(selectedConfigName, selectedConfig)
 
 						local n, O = pcall(function()
 							if cfg.rbc.enabled then
+								state.rbcTask = coroutine.running()
 								rbcAmuletCheck()
+								state.rbcTask = nil
 							end
 
+							pickBoostedField(nil, true)
 							closePopups()
 							runCombatTasks()
 							runFarmTasks()
 						end)
+						state.rbcTask = nil
 
 						if not n and O ~= "return" and not string.find(O, "invalid key to 'next'", 1, true) then
 							task.wait()
@@ -74729,7 +73727,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 			end
 		end)
 
-		__ratlas_require(130)(
+		__ratlas_require(132)(
 			controls,
 			threads,
 			localPlayer,
@@ -74753,7 +73751,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 
 		logger.log("Started")
 
-		__ratlas_require(131)({
+		__ratlas_require(133)({
 			cfg = live.cfg,
 			state = live.state,
 			ui = function()
@@ -74861,7 +73859,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 						return
 					end
 					updateAvailableFields()
-					local waypoints = __ratlas_require(132)({
+					local waypoints = __ratlas_require(134)({
 						controls = controls,
 						threads = threads,
 						state = live.state,
@@ -74870,7 +73868,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 						stopMovement = stopMovement,
 					})
 
-					__ratlas_require(133)({
+					__ratlas_require(135)({
 						cfg = live.cfg,
 						state = live.state,
 						tracked = live.tracked,
@@ -74904,7 +73902,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 						watchStations = watchStations,
 					})
 
-					__ratlas_require(134)({
+					__ratlas_require(136)({
 						controls = controls,
 						threads = threads,
 						mobCooldown = mobCooldown,
@@ -74916,7 +73914,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 						monsterSpawners = live.monsterSpawners,
 					})
 
-					__ratlas_require(135)({
+					__ratlas_require(137)({
 						controls = controls,
 						state = live.state,
 						watchFlowers = watchFlowers,
@@ -74924,7 +73922,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 						watchAlerts = watchAlerts,
 					})
 
-					__ratlas_require(136)({
+					__ratlas_require(138)({
 						controls = controls,
 						cfg = live.cfg,
 						tracked = live.tracked,
@@ -74935,7 +73933,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 						planterTimeLeft = planterTimeLeft,
 					})
 
-					__ratlas_require(137)({
+					__ratlas_require(139)({
 						cfg = live.cfg,
 						state = live.state,
 						tracked = live.tracked,
@@ -74973,7 +73971,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 						watchAlerts = watchAlerts,
 					})
 
-					__ratlas_require(138)({
+					__ratlas_require(140)({
 						cfg = live.cfg,
 						state = live.state,
 						ui = function()
@@ -74984,7 +73982,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 						watchLocalFX = watchLocalFX,
 					})
 
-					__ratlas_require(139)({
+					__ratlas_require(141)({
 						cfg = live.cfg,
 						inventory = live.inventory,
 						state = live.state,
@@ -75005,7 +74003,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 						end,
 					})
 
-					__ratlas_require(140)({
+					__ratlas_require(142)({
 						cfg = live.cfg,
 						state = live.state,
 						ui = function()
@@ -75027,7 +74025,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 						getUrl = getUrl,
 					})
 
-					__ratlas_require(141)({
+					__ratlas_require(143)({
 						cfg = live.cfg,
 						state = live.state,
 						tracked = live.tracked,
@@ -75058,7 +74056,7 @@ local function runRatlas(selectedConfigName, selectedConfig)
 						end,
 					})
 
-					__ratlas_require(142)({
+					__ratlas_require(144)({
 						controls = controls,
 						drawRoute = drawRoute,
 						StarterGui = getService("StarterGui"),
