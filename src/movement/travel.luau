@@ -59,21 +59,25 @@ return function(context)
 			context.getHumanoid():MoveTo(waypoint.Position)
 
 			while context.distanceTo(waypoint.Position, true) > 4 do
-				if not context.RunService.Heartbeat:Wait() then
+				local dt = context.RunService.Heartbeat:Wait()
+				if not dt then
 					break
 				end
 
-				if not (context.distanceTo(position2) < 0.1) then
+				if context.state().break1 or context.getHumanoid().Health == 0 then
+					return
+				end
+
+				if context.distanceTo(position2) >= 0.1 then
 					stuckTime = 0
+					position2 = context.getRootPart().Position
 				else
-					stuckTime += context.RunService.Heartbeat:Wait()
-					if stuckTime > 0.1 then
+					stuckTime += dt
+					if stuckTime > 1 then
 						context.stopMovement()
 						return
 					end
 				end
-
-				position2 = context.getRootPart().Position
 			end
 		end
 	end
